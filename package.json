@@ -8,7 +8,9 @@
     "build": "next build --webpack",
     "start": "next start",
     "check": "tsc --noEmit",
-    "lint": "eslint app"
+    "lint": "eslint app",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "keywords": [],
   "author": "",
@@ -37,6 +39,8 @@
   "devDependencies": {
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
-    "supabase": "^3.8.0"
+    "supabase": "^3.8.0",
+    "@opennextjs/cloudflare": "^1.21.2",
+    "wrangler": "^4.177.0"
   }
 }
