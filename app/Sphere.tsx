@@ -9,50 +9,91 @@ type Props = {
   progress: { value: number };
 };
 
-// One continuous spherical domain keeps both folds seamless as they twist.
+// Staggered latitude samples, generated once. All motion stays on the GPU.
+function samples() {
+  const limited =
+    navigator.hardwareConcurrency <= 4 ||
+    (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4;
+  const rows = innerWidth < 600 ? (limited ? 72 : 92) : limited ? 108 : 150;
+  const points: number[] = [];
+  for (let j = 0; j < rows; j++) {
+    const phi = (Math.PI * (j + 0.5)) / rows;
+    const count = Math.round(rows * 2.5 * Math.sin(phi));
+    for (let k = 0; k < count; k++) {
+      const theta = (2 * Math.PI * (k + (j % 2) * 0.5)) / count;
+      points.push(
+        Math.sin(phi) * Math.cos(theta),
+        Math.sin(phi) * Math.sin(theta),
+        Math.cos(phi),
+      );
+    }
+  }
+  return new Float32Array(points);
+}
+
 const vertexShader = `
-varying vec3 N;
-varying vec2 coord;
+uniform float time,reveal,pixel;
+uniform vec2 tilt;
+varying float intensity;
+vec3 gradient(vec3 p){
+ vec3 q=fract(p*vec3(.1031,.11369,.13787));
+ q+=dot(q,q.yxz+19.19);
+ return fract((q.xxy+q.yxx)*q.zyx)*2.-1.;
+}
+float corner(vec3 cell,vec3 d){
+ float w=max(.6-dot(d,d),0.);
+ return w*w*w*w*dot(gradient(cell),d);
+}
+// 3D simplex lattice with four compact gradient kernels.
+float simplex(vec3 p){
+ vec3 i=floor(p+dot(p,vec3(1./3.)));
+ vec3 d=p-i+dot(i,vec3(1./6.));
+ vec3 order=step(d.yzx,d.xyz);
+ vec3 a=min(order,1.-order.zxy), b=max(order,1.-order.zxy);
+ return 36.*(corner(i,d)+corner(i+a,d-a+1./6.)+
+             corner(i+b,d-b+1./3.)+corner(i+1.,d-.5));
+}
 void main(){
- coord=uv;
- float a=uv.x*6.28318531;
- float b=uv.y*1.57079633;
- N=vec3(cos(a)*sin(b),sin(a)*sin(b),cos(b));
- gl_Position=projectionMatrix*modelViewMatrix*vec4(N*131.,1.);
+ float az=atan(position.y,position.x);
+ float phi=acos(position.z);
+ float t=time*.19;
+ vec3 drift=vec3(.45*sin(t),.34*cos(t*.83),t*.39);
+ float wave=simplex(position*1.48+drift);
+ float ripple=simplex(position*2.72-drift*.68);
+ float edge=smoothstep(.04,.52,abs(position.z));
+ float fold=.51*wave+.14*ripple+.2*sin(3.*az+phi*4.-t);
+ float latitude=phi+edge*sin(phi)*(fold+dot(tilt,position.xy)*.16);
+ float angle=az+edge*(.22*wave+.16*sin(4.*phi+t*.74));
+ float radius=sin(latitude)*(1.-edge*(.12+.09*sin(4.*az+phi*5.+t)+.06*wave));
+ radius=clamp(radius,0.,1.);
+ float seed=fract(sin(dot(position.xy,vec2(63.2,81.4)))*1347.);
+ float delay=.27*seed+.17*(1.+sin(az*2.+phi));
+ float settle=smoothstep(delay,delay+.39,reveal);
+ angle+=(1.-settle)*(1.6+.87*seed);
+ radius=mix(.19+.16*seed,radius,settle);
+ vec3 p=vec3(radius*vec2(cos(angle),sin(angle)),cos(latitude));
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(p*131.,1.);
+ float depth=smoothstep(-.7,.42,p.z);
+ float glow=.64+.31*sin(az*3.+2.*wave+t)+.12*ripple;
+ float center=smoothstep(.29,.54,radius);
+ intensity=1.53*settle*center*(.24+.76*depth)*(.58+.42*seed)*glow;
+ intensity*=mix(.39,1.,smoothstep(.01,.17,abs(position.z)));
+ gl_PointSize=max(1.,pixel*(1.28+.62*seed+.25*depth));
 }`;
 const fragmentShader = `
-uniform float reveal;
-uniform float time;
-uniform vec2 tilt;
-varying vec3 N;
-varying vec2 coord;
+varying float intensity;
 void main(){
- vec3 n=normalize(N);
- float x=n.x, y=n.y, z=max(n.z,0.);
- // Twist each surface with depth before evaluating its curved edge.
- float turn=.55+.72*z+.18*y+.12*sin(time)+tilt.x*.24;
- float sweep=-.72+1.37*z+.22*x+.13*cos(.79*time)+tilt.y*.2;
- float a=dot(n.xy,vec2(-sin(turn),cos(turn)))-(.52+.08*x)*z;
- float b=dot(n.xy,vec2(sin(sweep),-cos(sweep)))-(.63-.1*y)*z;
- float fadeA=.74+.23*sin(3.*x+time*.44);
- float fadeB=.76-.21*cos(3.*y-time*.56);
- float skin=fadeA*(smoothstep(-.01,.01,a)*(.046+.31*exp(-5.*abs(a)))+.54*exp(-110.*abs(a)));
- float fold=fadeB*(smoothstep(-.01,.01,b)*(.05+.33*exp(-7.*abs(b)))+.5*exp(-120.*abs(b)));
- float fresnel=pow(1.-z,4.);
- float key=.32+1.25*pow(abs(.46*x+.88*y),6.)+.55*pow(abs(x),8.);
- float rim=key*(.78*fresnel+.75*pow(1.-z,12.));
- float light=max(skin,fold)+rim;
- float arc=fract(coord.x*2.);
- float front=.50*arc+.34*coord.y+.04*sin(arc*3.14159);
- float mask=smoothstep(front,front+.15,reveal);
- gl_FragColor=vec4(vec3(1.),min(light,1.)*mask);
+ float r=length(gl_PointCoord-.5);
+ gl_FragColor=vec4(vec3(1.),intensity*(1.-smoothstep(.19,.50,r)));
 }`;
-function Shells({ progress, ready }: Pick<Props, "progress" | "ready">) {
+function Membrane({ progress, ready }: Pick<Props, "progress" | "ready">) {
+  const positions = useMemo(samples, []);
   const shader = useRef<THREE.ShaderMaterial>(null!);
   const target = useRef(new THREE.Vector2());
   const uniforms = useMemo(
     () => ({
       time: { value: 0 },
+      pixel: { value: 1 },
       tilt: { value: new THREE.Vector2() },
       reveal: progress,
     }),
@@ -69,28 +110,30 @@ function Shells({ progress, ready }: Pick<Props, "progress" | "ready">) {
     ready(true);
     return () => window.removeEventListener("pointermove", move);
   }, [ready]);
-  useFrame(({ camera, size }, dt) => {
+  useFrame(({ camera, size, gl }, dt) => {
     if (camera.zoom !== size.width / 600) {
       camera.zoom = size.width / 600;
       camera.updateProjectionMatrix();
     }
     const m = shader.current.uniforms;
-    m.time.value += Math.min(dt, 0.06) * 0.095;
+    m.time.value += Math.min(dt, 0.08);
+    m.pixel.value = gl.getPixelRatio() * Math.max(0.68, size.width / 900);
     m.tilt.value.lerp(target.current, 1 - Math.exp(-dt * 2));
     m.reveal.value = progress.value;
   });
   return (
-    <mesh frustumCulled={false}>
-      <planeGeometry args={[1, 1, 384, 64]} />
+    <points frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
       <shaderMaterial
         ref={shader}
         {...{ vertexShader, fragmentShader, uniforms }}
-        side={THREE.DoubleSide}
-        forceSinglePass
+        blending={THREE.AdditiveBlending}
         transparent
         depthWrite={false}
       />
-    </mesh>
+    </points>
   );
 }
 export default function Sphere({ paused, ...props }: Props) {
@@ -103,7 +146,7 @@ export default function Sphere({ paused, ...props }: Props) {
       gl={{ alpha: true, antialias: true }}
     >
       <AdaptiveDpr />
-      <Shells {...props} />
+      <Membrane {...props} />
     </Canvas>
   );
 }

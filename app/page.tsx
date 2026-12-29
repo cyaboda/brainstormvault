@@ -61,13 +61,13 @@ export default function Home() {
     if (live === null || (live && !ready)) return;
     let skip = matchMedia("(prefers-reduced-motion: reduce)").matches;
     try {
-      skip ||= !!sessionStorage.getItem("entered-011");
+      skip ||= !!sessionStorage.getItem("entered-013");
     } catch {}
     const timeline = gsap
       .timeline({
         onComplete() {
           try {
-            sessionStorage.setItem("entered-011", "1");
+            sessionStorage.setItem("entered-013", "1");
           } catch {}
         },
       })

@@ -255,9 +255,6 @@ button:nth-child(5):before {
 .orbit {
   stroke-width: 0.84;
 }
-.core {
-  filter: drop-shadow(0 0 6px #ffffff70);
-}
 @media (max-aspect-ratio: 1/1) {
   section {
     --size: min(118vw, 78svh);
