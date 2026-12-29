@@ -118,6 +118,7 @@ export default function Home() {
           <svg className="paths" viewBox="0 0 600 600" aria-hidden>
             <circle
               className="guide"
+              style={{ animationPlayState: paused ? "paused" : "running" }}
               cx="300"
               cy="300"
               r="192"
