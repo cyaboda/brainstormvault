@@ -11,7 +11,7 @@ import gsap from "gsap";
 import dynamic from "next/dynamic";
 import { useInteraction } from "./useInteraction";
 import Link from "next/link";
-import { social } from "./catalog";
+import { useCatalog } from "./PublicData";
 import Editorial from "./Editorial";
 import { useNavigation } from "./useNavigation";
 import Stars from "./Stars";
@@ -25,6 +25,7 @@ const sections = [
   ["Contact", "M2 6h20v12H2ZM2 6l10 6L22 6"],
 ];
 function Header() {
+  const { social } = useCatalog();
   return (
     <header className="flex items-center justify-between">
       <Link href="/" scroll={false} aria-label="Brainstorm home">

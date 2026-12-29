@@ -1,13 +1,23 @@
-# BRAINSTORM 0.2 Alpha | Immersive Navigation
+# BRAINSTORM 0.3 Alpha | Aster One Private CMS
 
-Con Node.js 22 o 24, desde esta carpeta
+BRAINSTORM 0.2 remains the public site. This revision adds the private Aster One CMS at `/asterone`; it has no public registration and does not publish until an administrator changes an item to Published or schedules it. CMS pages are marked `noindex`.
+
+## Run the site
+
+Use Node.js 22 or 24:
 
 ```sh
 npm ci
+cp .env.example .env.local
+```
+
+Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `.env.local` for the intended Supabase project, then run:
+
+```sh
 npm run dev
 ```
 
-Abre http://localhost:3000. Para validar y servir la compilación de producción
+The site is at http://localhost:3000. Production checks:
 
 ```sh
 npm run lint
@@ -16,27 +26,47 @@ npm run build
 npm start
 ```
 
-## Navegación
+Without Supabase configured, the public site uses its approved catalog fallback and the private sign-in stays unavailable.
 
-El layout conserva Scene, sus dos lienzos y el encabezado. Los enlaces de Next.js cambian la URL y useNavigation sincroniza el contenido, el foco y la animación GSAP. La escena vuelve a su disposición inicial al pulsar el logotipo, Home o Atrás desde una sección abierta desde el inicio.
+## Supabase setup
 
-La entrada original dura tres segundos y se guarda por pestaña. Para repetirla, ejecuta `sessionStorage.removeItem('entered-014')` y recarga la portada. El acceso directo a otra sección omite la entrada. Se usa una imagen estática de la membrana cuando no hay WebGL o se prefiere movimiento reducido.
+The migrations in `supabase/migrations` create private content tables, a separate release details table, administrator-only write access, a publication projection for the public site, a private media bucket, and storage policies. Apply them to a verified project before pointing the app at it:
 
-## Incorporar contenido oficial
+```sh
+supabase link --project-ref YOUR_PROJECT_REF
+supabase db push
+```
 
-Actualiza los datos públicos en `app/catalog.ts` y vuelve a compilar. No incluyas secretos ni borradores. El tipo Catalog separa los datos de Editorial y de las animaciones. Guarda imágenes y PDF aprobados en public y referencia sus rutas desde la raíz. Usa fechas ISO y slugs únicos en minúsculas, sin barras.
+Create the first administrator in Supabase Auth (invite the exact email), then add that Auth user's UUID to `public.admin_users`. Only an owner should do this bootstrap step; never grant admin access based on user-editable profile metadata. The seed file includes the SQL shape. For local development, use `supabase start` and `supabase db reset`.
 
-| URL | Datos |
+Run the database permission checks with:
+
+```sh
+supabase test db
+```
+
+Keep the Supabase service role key server-side. The web app only needs the project URL and publishable key. Do not put secrets in `NEXT_PUBLIC_*` variables, commit `.env.local`, or share admin credentials in chat.
+
+## Public content
+
+The CMS public projection exposes only approved fields and released media. Drafts, scheduling details, internal notes, distribution data, ISRCs, and UPCs remain private. The public site refreshes its catalog while visitors browse sections; its existing navigation and scene are shared across routes.
+
+| Route | CMS content |
 | --- | --- |
-| /music | releases. Cada entrada genera /music/slug y alimenta los filtros de año y tipo |
-| /latest | news. La primera pieza recibe el tratamiento destacado |
-| /visuals | visuals. Miniaturas con apertura externa voluntaria |
-| /archive | history. Cronología descendente |
-| /about | profile. Fotografía, textos y enlace de descarga del dossier |
-| /contact | emails. Solo aparecen enlaces para categorías con dirección oficial |
+| `/music` | Published releases and release detail pages |
+| `/latest` | Published announcements and featured releases |
+| `/visuals` | Published visual entries |
+| `/archive` | Published archive entries |
+| `/about` | Published artist profile |
+| `/contact` | Enabled public contact channels |
 
-Los cinco perfiles se configuran en social. La versión no contiene reproductores, formularios de envío ni administración.
+## Restore the approved public site
 
-## Restauración
+The Git tag `v0.2-alpha` preserves the approved 0.2 site. To inspect it separately:
 
-La etiqueta Git `v0.1.4-alpha` conserva la versión visual aprobada. Para probarla aparte, desde el repositorio ejecuta `git worktree add --detach ../brainstorm-014 v0.1.4-alpha` e instala allí las dependencias con `npm ci`.
+```sh
+git worktree add --detach ../brainstorm-02 v0.2-alpha
+cd ../brainstorm-02
+npm ci
+npm run dev
+```

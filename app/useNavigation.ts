@@ -3,9 +3,11 @@ import { usePathname } from "next/navigation";
 import gsap from "gsap";
 import { resolveRoute } from "./catalog";
 
+import { useCatalog } from "./PublicData";
 export function useNavigation() {
+  const catalog = useCatalog();
   const path = usePathname();
-  const route = resolveRoute(path);
+  const route = resolveRoute(path, catalog);
   const panel = useRef<HTMLDivElement>(null);
   const [previous, remember] = useState(path);
   const last = useRef<string | null>(null);
@@ -70,5 +72,11 @@ export function useNavigation() {
     };
   }, [path, open]);
   const shown = open ? path : previous;
-  return { path, open, shown, panel, section: resolveRoute(shown)?.section };
+  return {
+    path,
+    open,
+    shown,
+    panel,
+    section: resolveRoute(shown, catalog)?.section,
+  };
 }

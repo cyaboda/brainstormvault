@@ -38,6 +38,9 @@ export type News = {
   platforms?: LinkItem[];
 };
 export type Visual = {
+  description?: string;
+  date?: string;
+  related?: string;
   title: string;
   kind:
     | "Official video"
@@ -49,6 +52,10 @@ export type Visual = {
   url: string;
 };
 export type EventEntry = {
+  order?: number;
+  links?: LinkItem[];
+  gallery?: ImageAsset[];
+  document?: string;
   date: string;
   kind:
     | "Release"
@@ -65,6 +72,9 @@ export type EventEntry = {
   link?: LinkItem;
 };
 export type Profile = {
+  name?: string;
+  short?: string;
+  gallery?: ImageAsset[];
   portrait?: ImageAsset;
   biography?: string;
   origin?: string;
@@ -80,6 +90,9 @@ export const inquiries = [
   "Press & media",
 ] as const;
 export type Catalog = {
+  social: typeof social;
+  disabled: string[];
+  meta?: Record<string, string>;
   releases: Release[];
   news: News[];
   visuals: Visual[];
@@ -88,6 +101,8 @@ export type Catalog = {
   emails: Partial<Record<(typeof inquiries)[number], string>>;
 };
 export const catalog: Catalog = {
+  social,
+  disabled: [],
   releases: [],
   news: [],
   visuals: [],
@@ -96,9 +111,9 @@ export const catalog: Catalog = {
   emails: {},
 };
 
-export function resolveRoute(path: string) {
+export function resolveRoute(path: string, catalogData: Catalog = catalog) {
   const section = sections.find((s) => "/" + s.toLowerCase() === path);
   if (section) return { section, release: undefined };
-  const release = catalog.releases.find((r) => "/music/" + r.slug === path);
+  const release = catalogData.releases.find((r) => "/music/" + r.slug === path);
   if (release) return { section: "Music" as const, release };
 }

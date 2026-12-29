@@ -1,7 +1,7 @@
+import { useCatalog } from "./PublicData";
 import Link from "next/link";
 import { useState } from "react";
 import {
-  catalog,
   social,
   inquiries,
   resolveRoute,
@@ -69,6 +69,7 @@ function Filter({
   );
 }
 function Music() {
+  const catalog = useCatalog();
   const [year, setYear] = useState("");
   const [type, setType] = useState("");
   const list = [...catalog.releases].sort((a, b) =>
@@ -134,6 +135,7 @@ function Detail({ record: r }: { record: Release }) {
   );
 }
 function Latest() {
+  const catalog = useCatalog();
   return catalog.news.length ? (
     catalog.news.map((n, i) => (
       <article key={i}>
@@ -152,16 +154,24 @@ function Latest() {
   );
 }
 function Visuals() {
+  const catalog = useCatalog();
   return catalog.visuals.length ? (
     <div className="films">
       {catalog.visuals.map((v) => (
-        <a key={v.url} href={v.url} target="_blank" rel="noopener noreferrer">
-          <Art image={v.thumbnail} />
-          <small>{v.kind}</small>
-          <h2>
-            {v.title} <Arrow />
-          </h2>
-        </a>
+        <div key={v.url}>
+          <a href={v.url} target="_blank" rel="noopener noreferrer">
+            <Art image={v.thumbnail} />
+            <small>{v.kind}</small>
+            <h2>
+              {v.title} <Arrow />
+            </h2>
+          </a>
+          <p>{v.date}</p>
+          <p>{v.description}</p>
+          {v.related && (
+            <Link href={"/music/" + v.related}>Related release</Link>
+          )}
+        </div>
       ))}
     </div>
   ) : (
@@ -169,9 +179,13 @@ function Visuals() {
   );
 }
 function Archive() {
+  const catalog = useCatalog();
   return catalog.history.length ? (
     [...catalog.history]
-      .sort((a, b) => b.date.localeCompare(a.date))
+      .sort(
+        (a, b) =>
+          (a.order || 0) - (b.order || 0) || b.date.localeCompare(a.date),
+      )
       .map((e, i) => (
         <article className="entry" key={i}>
           <time>{e.date}</time>
@@ -180,6 +194,11 @@ function Archive() {
             <h2>{e.title}</h2>
             <Art image={e.photo} />
             <p>{e.story}</p>
+            {e.gallery?.map((i) => (
+              <Art key={i.src} image={i} />
+            ))}
+            <Platforms items={e.links} />
+            {e.document && <a href={e.document}>Download PDF</a>}
             {e.link && <External {...e.link} />}
           </div>
         </article>
@@ -189,11 +208,12 @@ function Archive() {
   );
 }
 function About() {
+  const catalog = useCatalog();
   const p = catalog.profile;
   return (
     <>
-      <h2>Brainstorm</h2>
-      <p>Independent electronic artist</p>
+      <h2>{p.name || "Brainstorm"}</h2>
+      <p>{p.short || "Independent electronic artist"}</p>
       <Art image={p.portrait} />
       {(
         ["biography", "origin", "philosophy", "influences", "career"] as const
@@ -206,6 +226,9 @@ function About() {
             </article>
           ),
       )}
+      {p.gallery?.map((i) => (
+        <Art key={i.src} image={i} />
+      ))}
       {p.pressKit && (
         <a download href={p.pressKit}>
           Download electronic press kit ↓
@@ -215,18 +238,21 @@ function About() {
   );
 }
 function Contact() {
+  const catalog = useCatalog();
   return (
     <>
-      {inquiries.map((name) => (
-        <div className="inquiry" key={name}>
-          {name}
-          {catalog.emails[name] && (
-            <a href={"mailto:" + catalog.emails[name]}>
-              {catalog.emails[name]}
-            </a>
-          )}
-        </div>
-      ))}
+      {inquiries
+        .filter((name) => !catalog.disabled.includes(name))
+        .map((name) => (
+          <div className="inquiry" key={name}>
+            {name}
+            {catalog.emails[name] && (
+              <a href={"mailto:" + catalog.emails[name]}>
+                {catalog.emails[name]}
+              </a>
+            )}
+          </div>
+        ))}
       {!Object.keys(catalog.emails).length && (
         <p>Contact addresses are not yet available.</p>
       )}
@@ -241,18 +267,19 @@ function Empty({
   text: string;
   links: (keyof typeof social)[];
 }) {
+  const profiles = useCatalog().social;
   return (
     <>
       <p>{text}</p>
       <Platforms
-        items={links.map((label) => ({ label, url: social[label] }))}
+        items={links.map((label) => ({ label, url: profiles[label] }))}
       />
     </>
   );
 }
 const views = { Music, Latest, Visuals, Archive, About, Contact };
 export default function Editorial({ path }: { path: string }) {
-  const route = resolveRoute(path);
+  const route = resolveRoute(path, useCatalog());
   if (!route) return null;
   const { section, release } = route;
   const View = views[section];
