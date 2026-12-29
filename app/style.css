@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./editorial.css";
 body {
   background: #000;
   color: white;
@@ -40,7 +41,7 @@ section {
 }
 .stage,
 nav,
-button,
+.option,
 .bolt {
   position: absolute;
   top: 50%;
@@ -69,7 +70,7 @@ button,
 .guide,
 .sat,
 .links,
-button {
+.option {
   opacity: 0;
 }
 .core {
@@ -119,7 +120,7 @@ nav {
   width: min(78vw, calc(var(--size) * 0.88));
   height: min(67svh, calc(var(--size) * 0.7));
 }
-button {
+.option {
   width: clamp(95px, 15svh, 162px);
   height: clamp(58px, 9svh, 94px);
   align-content: center;
@@ -133,7 +134,7 @@ button {
   text-transform: uppercase;
   transition: letter-spacing 0.4s;
 }
-button:before {
+.option:before {
   content: "";
   position: absolute;
   inset: 0;
@@ -154,14 +155,14 @@ button:before {
   opacity: 0.92;
   transition: opacity 0.4s;
 }
-button:hover:before,
-button:focus-visible:before {
+.option:hover:before,
+.option:focus-visible:before {
   opacity: 1;
 }
 ul {
   color: #ccc;
 }
-button svg {
+.option svg {
   width: 2em;
   stroke: white;
   stroke-width: 0.88;
@@ -170,33 +171,33 @@ button svg {
   stroke-linecap: round;
   transition: 0.4s;
 }
-button:is(:focus-visible, :hover) {
+.option:is(:focus-visible, :hover) {
   letter-spacing: 0.43em;
 }
-button:is(:focus-visible, :hover) svg {
+.option:is(:focus-visible, :hover) svg {
   transform: translateY(-4px);
   filter: drop-shadow(0 0 6px white);
 }
-button:first-child {
+.option:first-child {
   top: 0;
 }
-button:last-child {
+.option:last-child {
   top: 100%;
 }
-button:nth-child(2),
-button:nth-child(3) {
+.option:nth-child(2),
+.option:nth-child(3) {
   top: 28.5%;
 }
-button:nth-child(4),
-button:nth-child(5) {
+.option:nth-child(4),
+.option:nth-child(5) {
   top: 71.5%;
 }
-button:nth-child(2),
-button:nth-child(4) {
+.option:nth-child(2),
+.option:nth-child(4) {
   left: 0;
 }
-button:nth-child(3),
-button:nth-child(5) {
+.option:nth-child(3),
+.option:nth-child(5) {
   left: 100%;
 }
 footer {
@@ -221,27 +222,27 @@ footer span:last-child:before {
   margin-right: 3vw;
   font-style: italic;
 }
-button:nth-child(-n + 3) svg {
+.option:nth-child(-n + 3) svg {
   order: 2;
 }
-button svg {
+.option svg {
   width: 2.25em;
 }
-button {
+.option {
   gap: 2px;
 }
-button:before {
+.option:before {
   clip-path: inset(0 0 64% 0);
 }
-button:last-child:before {
+.option:last-child:before {
   clip-path: inset(64% 0 0 0);
 }
-button:nth-child(2):before,
-button:nth-child(4):before {
+.option:nth-child(2):before,
+.option:nth-child(4):before {
   clip-path: inset(0 66% 0 0);
 }
-button:nth-child(3):before,
-button:nth-child(5):before {
+.option:nth-child(3):before,
+.option:nth-child(5):before {
   clip-path: inset(0 0 0 66%);
 }
 .inner {
@@ -258,15 +259,15 @@ button:nth-child(5):before {
     height: min(66svh, 128vw);
     width: min(73vw, calc(100% - 95px));
   }
-  button:nth-child(2),
-  button:nth-child(3) {
+  .option:nth-child(2),
+  .option:nth-child(3) {
     top: 14%;
   }
-  button:nth-child(4),
-  button:nth-child(5) {
+  .option:nth-child(4),
+  .option:nth-child(5) {
     top: 86%;
   }
-  button {
+  .option {
     gap: 6px;
     font-size: 10px;
   }
@@ -292,11 +293,11 @@ button:nth-child(5):before {
   main {
     grid-template-rows: 13svh 1fr 12svh;
   }
-  button {
+  .option {
     gap: 3px;
     font-size: 9px;
   }
-  button svg {
+  .option svg {
     width: 16px;
   }
   nav {
@@ -310,8 +311,8 @@ button:nth-child(5):before {
   .sat {
     animation-play-state: paused !important;
   }
-  button,
-  button svg {
+  .option,
+  .option svg {
     transition: none;
   }
 }
@@ -323,13 +324,13 @@ button:nth-child(5):before {
       "M300 138V91M300 462V509M196 177L149 120M404 177L451 120M196 423L149 480M404 423L451 480"
     );
   }
-  button {
+  .option {
     width: clamp(87px, 22vw, 120px);
     height: clamp(49px, 12vw, 65px);
   }
 }
 @media (max-height: 540px) {
-  button {
+  .option {
     height: 37px;
     width: 79px;
   }
@@ -348,8 +349,8 @@ footer {
   nav {
     height: min(68svh, calc(var(--size) * 0.715));
   }
-  button:first-child,
-  button:last-child {
+  .option:first-child,
+  .option:last-child {
     width: min(18svh, 184px);
   }
 }

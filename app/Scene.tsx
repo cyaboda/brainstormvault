@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   FaSpotify,
   FaInstagram,
@@ -10,6 +10,10 @@ import {
 import gsap from "gsap";
 import dynamic from "next/dynamic";
 import { useInteraction } from "./useInteraction";
+import Link from "next/link";
+import { social } from "./catalog";
+import Editorial from "./Editorial";
+import { useNavigation } from "./useNavigation";
 import Stars from "./Stars";
 const Sphere = dynamic(() => import("./Sphere"), { ssr: false });
 const sections = [
@@ -23,7 +27,9 @@ const sections = [
 function Header() {
   return (
     <header className="flex items-center justify-between">
-      <img src="/brand/logo.png" alt="Brainstorm" />
+      <Link href="/" scroll={false} aria-label="Brainstorm home">
+        <img src="/brand/logo.png" alt="Brainstorm" />
+      </Link>
       <ul className="flex items-center">
         {Object.entries({
           Spotify: FaSpotify,
@@ -33,18 +39,26 @@ function Header() {
           X: FaXTwitter,
         }).map(([name, Icon]) => (
           <li key={name}>
-            <Icon title={name} aria-label={name} />
+            <a
+              href={social[name as keyof typeof social]}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={name}
+            >
+              <Icon aria-hidden />
+            </a>
           </li>
         ))}
       </ul>
     </header>
   );
 }
-export default function Home() {
+export default function Scene() {
+  const { open, shown, panel, section, path } = useNavigation();
   const { guide, surface, input } = useInteraction();
   const [live, setLive] = useState<boolean | null>(null);
-  const depth = useRef({ value: 0 }).current;
-  const progress = useRef({ value: 0 }).current;
+  const depth = useMemo(() => ({ value: 0 }), []);
+  const progress = useMemo(() => ({ value: 0 }), []);
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -61,7 +75,9 @@ export default function Home() {
   }, []);
   useEffect(() => {
     if (live === null || (live && !ready)) return;
-    let skip = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let skip =
+      location.pathname !== "/" ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches;
     try {
       skip ||= !!sessionStorage.getItem("entered-014");
     } catch {}
@@ -89,7 +105,7 @@ export default function Home() {
       .to(depth, { value: 1, duration: 0.5 }, 2)
       .to(".sky,.guide,.sat", { opacity: 1, stagger: 0.04, duration: 0.34 }, 2)
       .to(
-        "header,nav button,.links,footer",
+        "header,nav a,.links,footer",
         { opacity: 1, duration: 0.3, stagger: 0.022, ease: "sine.inOut" },
         2.5,
       );
@@ -106,78 +122,89 @@ export default function Home() {
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [ready, live, progress, depth]);
+  if (path !== "/" && !open) return null;
   return (
     <main>
       <div className="sky">
         <Stars depth={depth} active={!!live && !paused} />
       </div>
       <Header />
-      <section>
-        <div className="stage">
-          <div className="core">
-            {live === false && (
-              <img className="fallback" src="/sphere.png" alt="" />
-            )}
-            {live && (
-              <Sphere
-                input={input}
-                paused={paused}
-                ready={setReady}
-                progress={progress}
-              />
-            )}
-          </div>
-          <svg className="paths" viewBox="0 0 600 600" aria-hidden>
-            <circle
-              className="guide"
-              ref={guide}
-              cx="300"
-              cy="300"
-              r="192"
-              strokeDasharray=".4 12.2"
-            />
-            <circle className="links inner" cx="300" cy="300" r="175" />{" "}
-            <g transform="rotate(-35 300 300)">
-              <ellipse
-                className="orbit"
+      <section data-section={section}>
+        <div className="motion">
+          <div className="stage">
+            <div className="core">
+              {live === false && (
+                <img className="fallback" src="/sphere.png" alt="" />
+              )}
+              {live && (
+                <Sphere
+                  input={input}
+                  paused={paused}
+                  ready={setReady}
+                  progress={progress}
+                />
+              )}
+            </div>
+            <svg className="paths" viewBox="0 0 600 600" aria-hidden>
+              <circle
+                className="guide"
+                ref={guide}
                 cx="300"
                 cy="300"
-                rx="255"
-                ry="71"
-                pathLength="1"
-                strokeDasharray="1"
+                r="192"
+                strokeDasharray=".4 12.2"
               />
-              {[0, 1].map((i) => (
-                <g
-                  key={i}
-                  className="sat"
-                  style={{
-                    animationDelay: i ? "-36s" : "-2s",
-                    animationPlayState: paused ? "paused" : "running",
-                  }}
-                >
-                  <circle r="4" />
-                </g>
-              ))}
-            </g>
-            <path
-              className="links"
-              d="M300 169V118M300 431V479M169 300H37M431 300H563"
-            />
-          </svg>
-          <img src="/brand/bolt.png" className="bolt" alt="" />
+              <circle className="links inner" cx="300" cy="300" r="175" />{" "}
+              <g transform="rotate(-35 300 300)">
+                <ellipse
+                  className="orbit"
+                  cx="300"
+                  cy="300"
+                  rx="255"
+                  ry="71"
+                  pathLength="1"
+                  strokeDasharray="1"
+                />
+                {[0, 1].map((i) => (
+                  <g
+                    key={i}
+                    className="sat"
+                    style={{
+                      animationDelay: i ? "-36s" : "-2s",
+                      animationPlayState: paused ? "paused" : "running",
+                    }}
+                  >
+                    <circle r="4" />
+                  </g>
+                ))}
+              </g>
+              <path
+                className="links"
+                d="M300 169V118M300 431V479M169 300H37M431 300H563"
+              />
+            </svg>
+            <img src="/brand/bolt.png" className="bolt" alt="" />
+          </div>
+          <div className="surface" ref={surface} aria-hidden />
         </div>
-        <nav aria-label="Main">
+        <nav aria-label="Main" inert={open}>
           {sections.map(([name, d]) => (
-            <button key={name} aria-disabled="true">
+            <Link
+              className="option"
+              key={name}
+              href={"/" + name.toLowerCase()}
+              scroll={false}
+            >
               <svg viewBox="0 0 24 24">
                 <path d={d} />
               </svg>
               {name}
-            </button>
+            </Link>
           ))}
         </nav>
-        <div className="surface" ref={surface} aria-hidden />
+        <div className="editorial" ref={panel} inert={!open}>
+          <Editorial key={shown} path={shown} />
+        </div>
       </section>
       <footer className="flex items-center justify-between">
         <span>Independent Electronic Artist</span>

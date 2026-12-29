@@ -5,7 +5,7 @@ import * as THREE from "three";
 
 import type { Interaction } from "./useInteraction";
 type Props = {
-  input: Interaction;
+  input: React.RefObject<Interaction>;
   paused: boolean;
   ready: (state: boolean) => void;
   progress: { value: number };
@@ -113,8 +113,8 @@ void main(){
  float r=length(gl_PointCoord-.5);
  gl_FragColor=vec4(vec3(1.),intensity*(1.-smoothstep(.19,.50,r)));
 }`;
-function Membrane({ progress, ready, input }: Omit<Props, "paused">) {
-  const positions = useMemo(samples, []);
+function Membrane({ progress, ready, input: pointer }: Omit<Props, "paused">) {
+  const positions = useMemo(() => samples(), []);
   const shader = useRef<THREE.ShaderMaterial>(null!);
   const target = useRef(new THREE.Vector2());
   const trail = useRef({ x: 0, y: 0, index: 0, elapsed: 0, active: false });
@@ -135,6 +135,7 @@ function Membrane({ progress, ready, input }: Omit<Props, "paused">) {
     ready(true);
   }, [ready]);
   useFrame(({ camera, size, gl }, dt) => {
+    const input = pointer.current;
     if (camera.zoom !== size.width / 600) {
       camera.zoom = size.width / 600;
       camera.updateProjectionMatrix();
@@ -151,8 +152,7 @@ function Membrane({ progress, ready, input }: Omit<Props, "paused">) {
     for (const impulse of wake) impulse.z = Math.min(1, impulse.z + dt);
     trailState.elapsed += dt;
     // A short touch can start and end between two rendered frames.
-    const tap = input.pendingTouch;
-    input.pendingTouch = false;
+    const tap = input.takeTouch();
     if (tap) trailState.active = false;
     if (!input.inside && !tap) trailState.active = false;
     else if (!trailState.active || trailState.elapsed >= 0.065) {
@@ -194,6 +194,7 @@ function Membrane({ progress, ready, input }: Omit<Props, "paused">) {
 export default function Sphere({ paused, ...props }: Props) {
   return (
     <Canvas
+      resize={{ offsetSize: true }}
       orthographic
       camera={{ position: [0, 0, 500] }}
       frameloop={paused ? "never" : "always"}

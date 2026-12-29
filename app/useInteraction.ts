@@ -7,20 +7,28 @@ export type Interaction = {
   localY: number;
   inside: boolean;
   pendingTouch: boolean;
+  takeTouch(): boolean;
 };
 
 export function useInteraction() {
   const guide = useRef<SVGCircleElement>(null);
   const surface = useRef<HTMLDivElement>(null);
-  const input = useRef<Interaction>({
+  const pointer = useRef<Interaction>({
     x: 0,
     y: 0,
     localX: 0,
     localY: 0,
     inside: false,
     pendingTouch: false,
-  }).current;
+    takeTouch() {
+      const tap = this.pendingTouch;
+      this.pendingTouch = false;
+      return tap;
+    },
+  });
   useEffect(() => {
+    const input = pointer.current;
+    if (!surface.current) return;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const ring = guide.current!,
       area = surface.current!;
@@ -87,6 +95,6 @@ export function useInteraction() {
       ctrl.abort();
       cancelAnimationFrame(frame);
     };
-  }, [input]);
-  return { guide, surface, input };
+  }, []);
+  return { guide, surface, input: pointer };
 }

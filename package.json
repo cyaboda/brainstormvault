@@ -1,13 +1,14 @@
 {
   "name": "brainstorm",
-  "version": "0.1.4-alpha",
+  "version": "0.2.0-alpha",
   "description": "",
   "main": "index.js",
   "scripts": {
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "lint": "eslint app"
   },
   "keywords": [],
   "author": "",
@@ -28,5 +29,9 @@
     "tailwindcss": "^4.3.5",
     "three": "^0.188.0",
     "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3"
   }
 }

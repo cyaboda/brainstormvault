@@ -1,0 +1,233 @@
+header a {
+  display: block;
+}
+header li a {
+  transition:
+    color 0.25s,
+    transform 0.25s;
+}
+header li a:hover {
+  color: white;
+  transform: translateY(-2px);
+}
+a:focus-visible,
+select:focus-visible {
+  outline: 1px solid white;
+  outline-offset: 4px;
+}
+.motion {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --travel: 0;
+  --shift: -25vw;
+  --rise: 0px;
+  --shrink: 0.32;
+  transform: translate(
+      calc(var(--shift) * var(--travel)),
+      calc(var(--rise) * var(--travel))
+    )
+    scale(calc(1 - var(--travel) * var(--shrink)));
+}
+.motion .surface {
+  pointer-events: auto;
+}
+[data-section="Music"] .motion,
+[data-section="Visuals"] .motion {
+  --shift: -27vw;
+  --shrink: 0.43;
+}
+[data-section="Latest"] .motion {
+  --shrink: 0.24;
+}
+[data-section="Archive"] .motion {
+  --shift: -26vw;
+  --shrink: 0.4;
+}
+.editorial {
+  position: absolute;
+  left: 49%;
+  right: 6%;
+  top: 5%;
+  bottom: 5%;
+  overflow: auto;
+  opacity: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #555 transparent;
+  font-size: clamp(14px, 1.12vw, 19px);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  padding: 10px 12px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.editorial > * {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.editorial > :first-child {
+  margin-top: auto;
+}
+.editorial > :last-child {
+  margin-bottom: auto;
+}
+.editorial h1 {
+  font-weight: 300;
+  font-size: clamp(34px, 4.7vw, 94px);
+  line-height: 1.15;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  margin: clamp(24px, 5vh, 60px) 0 1.5rem;
+  padding-bottom: 1.4rem;
+  border-bottom: 1px solid #494949;
+  width: 100%;
+  outline: none;
+}
+.editorial h2 {
+  font-size: 1.45em;
+  letter-spacing: 0.07em;
+  font-weight: 400;
+}
+.editorial p {
+  color: #bbb;
+  max-width: 56ch;
+  white-space: pre-line;
+}
+.editorial small,
+.return,
+.outlets,
+select {
+  font-size: 0.76em;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.editorial a {
+  color: #ddd;
+  transition: color 0.25s;
+}
+.editorial a:hover {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 0.4em;
+}
+.editorial article,
+.inquiry,
+.films,
+.covers {
+  width: 100%;
+}
+.editorial article + article,
+.films a + a {
+  display: block;
+  margin-top: 2rem;
+  border-top: 1px solid #444;
+  padding-top: 2rem;
+}
+.editorial article:first-of-type h2 {
+  font-size: 1.9em;
+}
+.editorial img {
+  width: 100%;
+  height: auto;
+  margin: 1rem 0;
+}
+.editorial ol {
+  list-style: decimal-leading-zero inside;
+  margin-block: 1rem;
+}
+.inquiry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  justify-content: space-between;
+  padding: 0.88em 0;
+  border-bottom: 1px solid #333;
+  letter-spacing: 0.06em;
+}
+.inquiry + p {
+  font-size: 0.86em;
+  margin-top: 1.7em;
+}
+.outlets,
+.filters {
+  margin-top: 1.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5em;
+}
+select {
+  background: black;
+  border-bottom: 1px solid #777;
+  padding: 0.45em;
+}
+.covers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 1.4em;
+}
+.covers img {
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.entry {
+  display: grid;
+  grid-template-columns: 27% 1fr;
+  gap: 1em;
+}
+.entry time {
+  font-size: 0.86em;
+  color: #aaa;
+}
+@media (max-aspect-ratio: 1/1) {
+  section[data-section] .motion {
+    --shift: 0px;
+    --rise: -24svh;
+    --shrink: 0.58;
+  }
+  .editorial {
+    left: 6%;
+    right: 6%;
+    top: 40%;
+    bottom: 2%;
+  }
+  .editorial h1 {
+    margin: 1rem 0;
+    padding-bottom: 0.7rem;
+    font-size: clamp(25px, 7.7vw, 52px);
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .editorial {
+    left: 43%;
+    top: 1%;
+    bottom: 1%;
+  }
+  .editorial h1 {
+    font-size: 24px;
+    margin: 12px 0;
+    padding-bottom: 8px;
+  }
+  .inquiry {
+    padding: 0.4em 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  header li a,
+  .editorial a {
+    transition: none;
+  }
+}
+nav {
+  pointer-events: none;
+}
+nav:not([inert]) .option {
+  pointer-events: auto;
+}
+@media (max-aspect-ratio: 3/4) {
+  section[data-section] .motion {
+    --rise: -21svh;
+    --shrink: 0.49;
+  }
+}
