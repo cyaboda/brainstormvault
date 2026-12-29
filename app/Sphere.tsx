@@ -3,7 +3,9 @@ import { AdaptiveDpr } from "@react-three/drei";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
+import type { Interaction } from "./useInteraction";
 type Props = {
+  input: Interaction;
   paused: boolean;
   ready: (state: boolean) => void;
   progress: { value: number };
@@ -14,7 +16,7 @@ function samples() {
   const limited =
     navigator.hardwareConcurrency <= 4 ||
     (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4;
-  const rows = innerWidth < 600 ? (limited ? 72 : 92) : limited ? 108 : 150;
+  const rows = innerWidth < 600 ? (limited ? 53 : 68) : limited ? 80 : 111;
   const points: number[] = [];
   for (let j = 0; j < rows; j++) {
     const phi = (Math.PI * (j + 0.5)) / rows;
@@ -34,6 +36,11 @@ function samples() {
 const vertexShader = `
 uniform float time,reveal,pixel;
 uniform vec2 tilt;
+uniform vec4 wake[8];
+uniform vec2 pull[8];
+mat2 turn(float a){
+ return mat2(cos(a),sin(a),-sin(a),cos(a));
+}
 varying float intensity;
 vec3 gradient(vec3 p){
  vec3 q=fract(p*vec3(.1031,.11369,.13787));
@@ -62,7 +69,7 @@ void main(){
  float ripple=simplex(position*2.72-drift*.68);
  float edge=smoothstep(.04,.52,abs(position.z));
  float fold=.51*wave+.14*ripple+.2*sin(3.*az+phi*4.-t);
- float latitude=phi+edge*sin(phi)*(fold+dot(tilt,position.xy)*.16);
+ float latitude=phi+edge*sin(phi)*fold;
  float angle=az+edge*(.22*wave+.16*sin(4.*phi+t*.74));
  float radius=sin(latitude)*(1.-edge*(.12+.09*sin(4.*az+phi*5.+t)+.06*wave));
  radius=clamp(radius,0.,1.);
@@ -72,6 +79,26 @@ void main(){
  angle+=(1.-settle)*(1.6+.87*seed);
  radius=mix(.19+.16*seed,radius,settle);
  vec3 p=vec3(radius*vec2(cos(angle),sin(angle)),cos(latitude));
+ // Rotate at the origin, easing the motion out at the silhouette.
+ float response=settle*smoothstep(.0,.48,abs(position.z));
+ p.zx=turn(tilt.x*response)*p.zx;
+ p.zy=turn(tilt.y*response)*p.zy;
+ vec2 displacement=vec2(0.);
+ for(int i=0;i<8;i++){
+   float age=wake[i].z;
+   if(age>=1.)continue;
+   vec2 d=p.xy-wake[i].xy;
+   float r=length(d);
+   float wavefront=r-.52*age;
+   float envelope=exp(-3.8*age)*(1.-smoothstep(.65,1.,age));
+   float crest=sin(24.*wavefront)*exp(-36.*wavefront*wavefront);
+   displacement+=envelope*(pull[i]*exp(-22.*r*r)
+     +.027*wake[i].w*crest*d/max(r,.04));
+ }
+ float limit=1.-smoothstep(.76,.99,length(p.xy));
+ p.xy+=limit*settle*displacement*min(1.,.075/max(length(displacement),.001));
+ p.xy/=max(1.,length(p.xy));
+ radius=length(p.xy);
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p*131.,1.);
  float depth=smoothstep(-.7,.42,p.z);
  float glow=.64+.31*sin(az*3.+2.*wave+t)+.12*ripple;
@@ -86,29 +113,26 @@ void main(){
  float r=length(gl_PointCoord-.5);
  gl_FragColor=vec4(vec3(1.),intensity*(1.-smoothstep(.19,.50,r)));
 }`;
-function Membrane({ progress, ready }: Pick<Props, "progress" | "ready">) {
+function Membrane({ progress, ready, input }: Omit<Props, "paused">) {
   const positions = useMemo(samples, []);
   const shader = useRef<THREE.ShaderMaterial>(null!);
   const target = useRef(new THREE.Vector2());
+  const trail = useRef({ x: 0, y: 0, index: 0, elapsed: 0, active: false });
   const uniforms = useMemo(
     () => ({
       time: { value: 0 },
       pixel: { value: 1 },
       tilt: { value: new THREE.Vector2() },
+      wake: {
+        value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)),
+      },
+      pull: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) },
       reveal: progress,
     }),
     [progress],
   );
   useEffect(() => {
-    function move(e: PointerEvent) {
-      target.current.set(
-        e.clientX / innerWidth - 0.5,
-        e.clientY / innerHeight - 0.5,
-      );
-    }
-    window.addEventListener("pointermove", move);
     ready(true);
-    return () => window.removeEventListener("pointermove", move);
   }, [ready]);
   useFrame(({ camera, size, gl }, dt) => {
     if (camera.zoom !== size.width / 600) {
@@ -118,7 +142,38 @@ function Membrane({ progress, ready }: Pick<Props, "progress" | "ready">) {
     const m = shader.current.uniforms;
     m.time.value += Math.min(dt, 0.08);
     m.pixel.value = gl.getPixelRatio() * Math.max(0.68, size.width / 900);
-    m.tilt.value.lerp(target.current, 1 - Math.exp(-dt * 2));
+    const maxTilt = THREE.MathUtils.degToRad(8);
+    target.current.set(input.x * maxTilt, input.y * maxTilt);
+    m.tilt.value.lerp(target.current, 1 - Math.exp(-dt * 5));
+    // Eight recent impulses bound the GPU cost independently of event rate.
+    const trailState = trail.current;
+    const wake: THREE.Vector4[] = m.wake.value;
+    for (const impulse of wake) impulse.z = Math.min(1, impulse.z + dt);
+    trailState.elapsed += dt;
+    // A short touch can start and end between two rendered frames.
+    const tap = input.pendingTouch;
+    input.pendingTouch = false;
+    if (tap) trailState.active = false;
+    if (!input.inside && !tap) trailState.active = false;
+    else if (!trailState.active || trailState.elapsed >= 0.065) {
+      const dx = input.localX - trailState.x,
+        dy = input.localY - trailState.y;
+      const distance = Math.hypot(dx, dy);
+      if (!trailState.active || distance > 0.009) {
+        const i = trailState.index;
+        const strength = trailState.active ? Math.min(1, distance * 6) : 0.65;
+        wake[i].set(input.localX, input.localY, 0, strength);
+        m.pull.value[i]
+          .set(dx, dy)
+          .multiplyScalar(trailState.active ? 0.24 : 0)
+          .clampLength(0, 0.035);
+        trailState.index = (i + 1) % wake.length;
+        trailState.x = input.localX;
+        trailState.y = input.localY;
+        trailState.active = true;
+        trailState.elapsed = 0;
+      }
+    }
     m.reveal.value = progress.value;
   });
   return (

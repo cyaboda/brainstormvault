@@ -9,6 +9,7 @@ import {
 } from "react-icons/fa6";
 import gsap from "gsap";
 import dynamic from "next/dynamic";
+import { useInteraction } from "./useInteraction";
 import Stars from "./Stars";
 const Sphere = dynamic(() => import("./Sphere"), { ssr: false });
 const sections = [
@@ -40,6 +41,7 @@ function Header() {
   );
 }
 export default function Home() {
+  const { guide, surface, input } = useInteraction();
   const [live, setLive] = useState<boolean | null>(null);
   const depth = useRef({ value: 0 }).current;
   const progress = useRef({ value: 0 }).current;
@@ -61,13 +63,13 @@ export default function Home() {
     if (live === null || (live && !ready)) return;
     let skip = matchMedia("(prefers-reduced-motion: reduce)").matches;
     try {
-      skip ||= !!sessionStorage.getItem("entered-013");
+      skip ||= !!sessionStorage.getItem("entered-014");
     } catch {}
     const timeline = gsap
       .timeline({
         onComplete() {
           try {
-            sessionStorage.setItem("entered-013", "1");
+            sessionStorage.setItem("entered-014", "1");
           } catch {}
         },
       })
@@ -76,7 +78,12 @@ export default function Home() {
       .to(".core", { "--radius": "33%", duration: 1, ease: "sine.inOut" }, 1)
       .to(
         ".orbit",
-        { strokeDashoffset: 0, autoRound: false, duration: 0.5, ease: "sine.inOut" },
+        {
+          strokeDashoffset: 0,
+          autoRound: false,
+          duration: 0.5,
+          ease: "sine.inOut",
+        },
         2,
       )
       .to(depth, { value: 1, duration: 0.5 }, 2)
@@ -112,13 +119,18 @@ export default function Home() {
               <img className="fallback" src="/sphere.png" alt="" />
             )}
             {live && (
-              <Sphere paused={paused} ready={setReady} progress={progress} />
+              <Sphere
+                input={input}
+                paused={paused}
+                ready={setReady}
+                progress={progress}
+              />
             )}
           </div>
           <svg className="paths" viewBox="0 0 600 600" aria-hidden>
             <circle
               className="guide"
-              style={{ animationPlayState: paused ? "paused" : "running" }}
+              ref={guide}
               cx="300"
               cy="300"
               r="192"
@@ -165,6 +177,7 @@ export default function Home() {
             </button>
           ))}
         </nav>
+        <div className="surface" ref={surface} aria-hidden />
       </section>
       <footer className="flex items-center justify-between">
         <span>Independent Electronic Artist</span>

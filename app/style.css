@@ -90,7 +90,7 @@ button {
 .guide {
   transform-origin: 50% 50%;
   transform-box: view-box;
-  animation: clockwise 60s linear infinite;
+
   stroke: #ddd;
   stroke-linecap: round;
   stroke-width: 1.25;
@@ -109,11 +109,6 @@ button {
   fill: white;
   stroke: none;
   filter: drop-shadow(0 0 2px white) drop-shadow(0 0 5px #fff9);
-}
-@keyframes clockwise {
-  to {
-    transform: rotate(360deg);
-  }
 }
 @keyframes orbit {
   to {
@@ -312,7 +307,6 @@ button:nth-child(5):before {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .guide,
   .sat {
     animation-play-state: paused !important;
   }
@@ -366,5 +360,18 @@ footer {
   }
   footer span:last-child:before {
     margin-right: 1vw;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .surface {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: calc(var(--size) * 262 / 600);
+    aspect-ratio: 1;
+    clip-path: circle(50%);
+    touch-action: none;
   }
 }
