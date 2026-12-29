@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   FaSpotify,
   FaInstagram,
@@ -12,15 +12,12 @@ import dynamic from "next/dynamic";
 import Stars from "./Stars";
 const Sphere = dynamic(() => import("./Sphere"), { ssr: false });
 const sections = [
-  ["Music", "M3 10v4M7 6v12M12 2v20M17 7v10M21 9v6"],
-  ["Latest", "M12 1Q13 11 23 12Q13 13 12 23Q11 13 1 12Q11 11 12 1Z"],
-  [
-    "Visuals",
-    "M1 12Q12 -2 23 12Q12 26 1 12ZM16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0",
-  ],
-  ["Archive", "M2 8L12 3L22 8L12 13ZM2 12L12 17L22 12M2 16L12 21L22 16"],
-  ["About", "M12 2a10 10 0 1 0 .01 0M12 8v.5M12 11v6"],
-  ["Contact", "M2 5H22V19H2ZM2 5L12 13L22 5"],
+  ["Music", "M1 12 12 5l11 7-11 7ZM12 5v14"],
+  ["Latest", "M1 12h22M12 1v22M4 4l16 16M4 20 20 4"],
+  ["Visuals", "M1 10 12 4l11 6-11 5ZM1 15l11-5 11 5-11 6Z"],
+  ["Archive", "M1 7h22M1 12h22M1 17h22"],
+  ["About", "M12 4a8 8 0 1 1-.01 0M4 12h16M12 4v16"],
+  ["Contact", "M2 6h20v12H2ZM2 6l10 6L22 6"],
 ];
 function Header() {
   return (
@@ -43,7 +40,9 @@ function Header() {
   );
 }
 export default function Home() {
-  const [live, setLive] = useState(false);
+  const [live, setLive] = useState<boolean | null>(null);
+  const depth = useRef({ value: 0 }).current;
+  const progress = useRef({ value: 0 }).current;
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -56,26 +55,37 @@ export default function Home() {
     }
     setup();
     motion.addEventListener("change", setup);
-    let skip = motion.matches;
+    return () => motion.removeEventListener("change", setup);
+  }, []);
+  useEffect(() => {
+    if (live === null || (live && !ready)) return;
+    let skip = matchMedia("(prefers-reduced-motion: reduce)").matches;
     try {
-      skip ||= !!sessionStorage.getItem("entered");
+      skip ||= !!sessionStorage.getItem("entered-011");
     } catch {}
     const timeline = gsap
       .timeline({
         onComplete() {
           try {
-            sessionStorage.setItem("entered", "1");
+            sessionStorage.setItem("entered-011", "1");
           } catch {}
         },
       })
-      .to(".bolt", { opacity: 1, duration: 0.5 }, 0.5)
+      .to(".bolt", { opacity: 1, duration: 0.5, ease: "sine.inOut" }, 0.5)
+      .to(progress, { value: 1, duration: 1, ease: "sine.inOut" }, 1)
+      .to(".core", { "--radius": "33%", duration: 1, ease: "sine.inOut" }, 1)
       .to(
-        ".core",
-        { opacity: 1, "--growth": 1, duration: 1, ease: "power2.inOut" },
-        1,
+        ".orbit",
+        { strokeDashoffset: 0, autoRound: false, duration: 0.5, ease: "sine.inOut" },
+        2,
       )
-      .to(".sky,.paths", { opacity: 1, duration: 0.5 }, 2)
-      .to("header,footer,nav", { opacity: 1, duration: 0.5 }, 2.5);
+      .to(depth, { value: 1, duration: 0.5 }, 2)
+      .to(".sky,.guide,.sat", { opacity: 1, stagger: 0.04, duration: 0.34 }, 2)
+      .to(
+        "header,nav button,.links,footer",
+        { opacity: 1, duration: 0.3, stagger: 0.022, ease: "sine.inOut" },
+        2.5,
+      );
     if (skip) timeline.progress(1);
     function visibility() {
       setPaused(document.hidden);
@@ -85,47 +95,63 @@ export default function Home() {
     document.addEventListener("visibilitychange", visibility);
     return () => {
       timeline.revert();
-      motion.removeEventListener("change", setup);
+
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, []);
+  }, [ready, live, progress, depth]);
   return (
     <main>
       <div className="sky">
-        <Stars active={live && !paused} />
+        <Stars depth={depth} active={!!live && !paused} />
       </div>
       <Header />
       <section>
         <div className="stage">
           <div className="core">
-            {!ready && <img src="/sphere.svg" alt="" />}
-            {live && <Sphere paused={paused} ready={setReady} />}
+            {live === false && (
+              <img className="fallback" src="/sphere.png" alt="" />
+            )}
+            {live && (
+              <Sphere paused={paused} ready={setReady} progress={progress} />
+            )}
           </div>
-          <div className="paths">
-            {[
-              [245, 76, -20],
-              [213, 104, 35],
-              [187, 128, -57],
-            ].map(([rx, ry, a], i) => (
-              <svg key={a} viewBox="0 0 600 600">
-                <g transform={"rotate(" + a + " 300 300)"}>
-                  <ellipse cx="300" cy="300" rx={rx} ry={ry} />
-                  <g
-                    className="sat"
-                    style={{
-                      animationDuration: 38 + i * 17 + "s",
-                      animationDelay: -[17, 4, 42][i] + "s",
-                      animationPlayState: paused ? "paused" : "running",
-                      offsetPath:
-                        "ellipse(" + rx + "px " + ry + "px at 300px 300px)",
-                    }}
-                  >
-                    <circle r="3.1" />
-                  </g>
+          <svg className="paths" viewBox="0 0 600 600" aria-hidden>
+            <circle
+              className="guide"
+              cx="300"
+              cy="300"
+              r="192"
+              strokeDasharray=".4 12.2"
+            />
+            <circle className="links inner" cx="300" cy="300" r="175" />{" "}
+            <g transform="rotate(-35 300 300)">
+              <ellipse
+                className="orbit"
+                cx="300"
+                cy="300"
+                rx="255"
+                ry="71"
+                pathLength="1"
+                strokeDasharray="1"
+              />
+              {[0, 1].map((i) => (
+                <g
+                  key={i}
+                  className="sat"
+                  style={{
+                    animationDelay: i ? "-36s" : "-2s",
+                    animationPlayState: paused ? "paused" : "running",
+                  }}
+                >
+                  <circle r="4" />
                 </g>
-              </svg>
-            ))}
-          </div>
+              ))}
+            </g>
+            <path
+              className="links"
+              d="M300 169V118M300 431V479M169 300H37M431 300H563"
+            />
+          </svg>
           <img src="/brand/bolt.png" className="bolt" alt="" />
         </div>
         <nav aria-label="Main">

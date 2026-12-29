@@ -3,115 +3,113 @@ import { AdaptiveDpr } from "@react-three/drei";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
-function Ribbons({ ready }: { ready: (state: boolean) => void }) {
-  const root = useRef<THREE.Group>(null!);
-  const mouse = useRef([0, 0]);
+type Props = {
+  paused: boolean;
+  ready: (state: boolean) => void;
+  progress: { value: number };
+};
+
+// Two complementary hemispherical patches. They share a seam but never overlap.
+const vertexShader = `
+varying vec3 N;
+varying vec2 coord;
+void main(){
+ coord=uv;
+ float a=uv.x*3.14159265;
+ float b=uv.y*1.57079633;
+ N=vec3(cos(a)*sin(b),sin(a)*sin(b),cos(b));
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(N*131.,1.);
+}`;
+const fragmentShader = `
+uniform float reveal;
+uniform float time;
+uniform vec2 tilt;
+varying vec3 N;
+varying vec2 coord;
+void main(){
+ vec3 n=normalize(N);
+ float x=n.x, y=n.y, z=max(n.z,0.);
+ // Signed distance to each curved boundary, in the local frame of the shell.
+ float a=abs(y-(.14+.06*sin(time)+tilt.x*.12)*x)-(.56+.04*cos(time)+tilt.y*.09)*z;
+ float b=abs(x+.29*y)-(.66+.06*sin(time*.8)+tilt.x*.12)*z;
+ float skin=smoothstep(-.006,.006,a)*(.055+.32*exp(-a*8.));
+ float fold=smoothstep(-.008,.008,b)*(.028+.20*exp(-b*12.));
+ float side=smoothstep(-.18,.18,-x*y);
+ float seams=.54*exp(-abs(a)*180.)+(.06+.33*side)*exp(-abs(b)*160.);
+ float focus=exp(-5.*length(vec2(a,b)));
+ float fresnel=pow(1.-z,4.);
+ float key=.43+1.35*pow(abs(y),6.)+.75*pow(abs(x),8.);
+ float rim=key*(.78*fresnel+.75*pow(1.-z,12.));
+ float light=max(skin,fold*(.1+.9*side))+seams+rim+1.45*focus*focus*side;
+ float front=.50*coord.x+.34*coord.y+.04*sin(coord.x*3.14159);
+ float mask=smoothstep(front,front+.15,reveal);
+ gl_FragColor=vec4(vec3(1.),min(light,1.)*mask);
+}`;
+function Shells({ progress, ready }: Pick<Props, "progress" | "ready">) {
+  const shaders = useRef<THREE.ShaderMaterial[]>([]);
+  const target = useRef(new THREE.Vector2());
+  const materials = useMemo(
+    () =>
+      [0, 1].map(() => ({
+        time: { value: 0 },
+        tilt: { value: new THREE.Vector2() },
+        reveal: progress,
+      })),
+    [progress],
+  );
   useEffect(() => {
-    const move = (e: PointerEvent) => {
-      mouse.current = [
+    function move(e: PointerEvent) {
+      target.current.set(
         e.clientX / innerWidth - 0.5,
         e.clientY / innerHeight - 0.5,
-      ];
-    };
+      );
+    }
     window.addEventListener("pointermove", move);
     ready(true);
     return () => window.removeEventListener("pointermove", move);
   }, [ready]);
-  const bands = useMemo(
-    () =>
-      Array.from({ length: 8 }, (_, i) => {
-        const points = [],
-          colors = [];
-        const n = innerWidth < 600 ? 36 : 60;
-        for (let j = 0; j <= n; j++) {
-          const u = j / n;
-          for (let k = 0; k < 192; k++)
-            for (let end = 0; end < 2; end++) {
-              const a = ((k + end) * Math.PI) / 96;
-              const lat =
-                (u - 0.5) * (0.36 + 0.25 * Math.sin(2 * a + i)) +
-                0.17 * Math.cos(3 * a + i);
-              const r =
-                (145 - 5 * (i % 4) + 4 * Math.sin(2 * a + i)) * Math.cos(lat);
-              points.push(r * Math.cos(a), r * Math.sin(a), r * Math.tan(lat));
-              const l =
-                (j === 0 || j === n
-                  ? 0.58
-                  : 0.023 + 0.14 * u ** 4 + 0.08 * (1 - u) ** 8) *
-                (0.6 + 0.4 * Math.sin(3 * a + i + u));
-              colors.push(l, l, l);
-            }
-        }
-        return {
-          points: new Float32Array(points),
-          colors: new Float32Array(colors),
-        };
-      }),
-    [],
-  );
-  useFrame((_, dt) => {
-    const g = root.current;
-    g.rotation.y += (mouse.current[0] * 0.35 - g.rotation.y) * 0.04;
-    g.rotation.x += (mouse.current[1] * 0.35 - g.rotation.x) * 0.04;
-    g.children.forEach((b, i) => {
-      b.rotation.x += Math.sin(b.rotation.z) * Math.min(dt, 0.05) * 0.009;
-      b.rotation.z += Math.min(dt, 0.05) * (i % 2 ? -0.055 : 0.044);
-    });
-  });
-  return (
-    <group ref={root}>
-      {bands.map(({ points, colors }, i) => (
-        <lineSegments
-          key={i}
-          rotation={[0.33 + 0.105 * i, 0.23 * Math.cos(i), i * 1.22, "ZXY"]}
-        >
-          <bufferGeometry>
-            <bufferAttribute attach="attributes-position" args={[points, 3]} />
-            <bufferAttribute attach="attributes-color" args={[colors, 3]} />
-          </bufferGeometry>
-          <lineBasicMaterial
-            transparent
-            opacity={0.23}
-            vertexColors
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-          />
-        </lineSegments>
-      ))}
-    </group>
-  );
-}
-export default function Sphere({
-  paused,
-  ready,
-}: {
-  paused: boolean;
-  ready: (state: boolean) => void;
-}) {
-  return (
-    <Canvas
-      orthographic
-      camera={{ position: [0, 0, 500] }}
-      onCreated={({ camera, size }) => {
-        camera.zoom = size.width / 600;
-        camera.updateProjectionMatrix();
-      }}
-      frameloop={paused ? "never" : "always"}
-      dpr={[1, innerWidth < 600 ? 1.3 : 1.75]}
-      gl={{ alpha: true, antialias: true }}
-    >
-      <AdaptiveDpr />
-      <Scale />
-      <Ribbons ready={ready} />
-    </Canvas>
-  );
-}
-function Scale() {
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, size }, dt) => {
     if (camera.zoom !== size.width / 600) {
       camera.zoom = size.width / 600;
       camera.updateProjectionMatrix();
     }
+    shaders.current.forEach(({ uniforms: m }) => {
+      m.time.value += Math.min(dt, 0.06) * 0.095;
+      m.tilt.value.lerp(target.current, 1 - Math.exp(-dt * 2));
+      m.reveal.value = progress.value;
+    });
   });
-  return null;
+  return (
+    <>
+      {materials.map((uniforms, i) => (
+        <mesh key={i} rotation-z={i * Math.PI} frustumCulled={false}>
+          <planeGeometry args={[1, 1, 192, 64]} />
+          <shaderMaterial
+            ref={(el) => {
+              if (el) shaders.current[i] = el;
+            }}
+            {...{ vertexShader, fragmentShader, uniforms }}
+            side={THREE.DoubleSide}
+            forceSinglePass
+            transparent
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+    </>
+  );
+}
+export default function Sphere({ paused, ...props }: Props) {
+  return (
+    <Canvas
+      orthographic
+      camera={{ position: [0, 0, 500] }}
+      frameloop={paused ? "never" : "always"}
+      dpr={[1, innerWidth < 600 ? 1.5 : 1.8]}
+      gl={{ alpha: true, antialias: true }}
+    >
+      <AdaptiveDpr />
+      <Shells {...props} />
+    </Canvas>
+  );
 }
