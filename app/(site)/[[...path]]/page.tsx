@@ -13,8 +13,14 @@ export async function generateMetadata({ params }: Props) {
     (route?.release?.title ??
       route?.section ??
       "Independent Electronic Artist");
+  const canonicalPath = route?.release
+    ? `/music/${route.release.slug}`
+    : route?.section
+      ? `/${route.section.toLowerCase()}`
+      : "/";
   return {
     title,
+    alternates: { canonical: canonicalPath },
     description: m?.description,
     keywords: m?.keywords,
     openGraph: m

@@ -77,6 +77,7 @@ export default function Editor({
 }) {
   const [d, set] = useState(initial);
   const [preview, show] = useState(false);
+  const [activeTab, setActiveTab] = useState("Overview");
   const patch = (change: Partial<Doc>) => set({ ...d, ...change });
   const m = d.module;
   const release = m === "releases";
@@ -197,6 +198,7 @@ export default function Editor({
   }
   return (
     <form
+      className="content-editor"
       onSubmit={(e) => {
         e.preventDefault();
         if (
@@ -218,7 +220,8 @@ export default function Editor({
         });
       }}
     >
-      <h2>Website publication</h2>
+      {release && <nav className="editor-tabs" aria-label="Release editor sections">{[["Overview","overview-section"],["Artwork","artwork-section"],["Tracklist","tracklist-section"],["Platforms","platforms-section"],["Distribution","distribution-section"],["Publishing","publishing-section"]].map(([label,id])=><button type="button" key={label} aria-current={activeTab===label?"step":undefined} onClick={()=>{setActiveTab(label);document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"})}}>{label}</button>)}</nav>}
+      <h2 id="overview-section">{release ? "Overview" : "Website publication"}</h2>
       <div className="grid">
         <label>
           {m === "settings"
@@ -243,7 +246,7 @@ export default function Editor({
             />
           </label>
         )}
-        <label>
+        <label id="publishing-section">
           Status
           <select
             value={d.status}
@@ -318,7 +321,7 @@ export default function Editor({
       <div className="grid">{forms[m].map((k) => field(k))}</div>
       {m !== "contact" && (
         <>
-          <h2>Library</h2>
+          <h2 id="artwork-section">{release ? "Artwork" : "Library"}</h2>
           <div className="grid">
             {picker("image")}
             {["profile", "archive"].includes(m) && [
@@ -330,7 +333,7 @@ export default function Editor({
       )}
       {release && (
         <>
-          <h2>Tracklist</h2>
+          <h2 id="tracklist-section">Tracklist</h2>
           {d.tracks.map((t, i) => (
             <fieldset key={i}>
               <legend>Track {i + 1}</legend>
@@ -391,7 +394,7 @@ export default function Editor({
       )}
       {["releases", "latest", "archive"].includes(m) && (
         <>
-          <h2>External links</h2>
+          <h2 id="platforms-section">Platforms</h2>
           <datalist id="platforms">
             {platforms.map((p) => (
               <option key={p}>{p}</option>
@@ -440,7 +443,7 @@ export default function Editor({
       )}
       {(release || m === "settings") && (
         <>
-          <h2>Private · staff only</h2>
+          <h2 id="distribution-section">Distribution · Private</h2>
           <div className="grid">
             {(release ? privateKeys : ["preferences"]).map((k) =>
               field(k, true),

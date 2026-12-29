@@ -1,6 +1,6 @@
 {
   "name": "brainstorm",
-  "version": "0.3.0-alpha",
+  "version": "0.4.0-beta",
   "description": "",
   "main": "index.js",
   "scripts": {

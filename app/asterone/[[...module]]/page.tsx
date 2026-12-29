@@ -23,6 +23,7 @@ export default async function Admin({
     return <Panel page="login" configured={configured} />;
   }
   if (!name || name === "login") redirect("/asterone/dashboard");
+  const { data: { user } } = await db.auth.getUser();
   const [items, assets, activity, integration] = await Promise.all([
     db
       .from("content_items")
@@ -92,5 +93,5 @@ export default async function Admin({
     integration: integration.data.status,
   };
   const quick = (await searchParams).edit === "1";
-  return <Panel quick={quick} key={name} page={name} data={data} configured />;
+  return <Panel quick={quick} key={name} page={name} data={data} userEmail={user?.email} configured />;
 }

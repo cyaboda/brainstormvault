@@ -2,19 +2,30 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { modules, blank, visible, type Data, type Doc } from "./model";
+import { BiGridAlt, BiDisc, BiImage, BiArchive, BiUser, BiEnvelope, BiCog, BiLink, BiLogOut, BiChevronRight, BiChevronLeft, BiPlus, BiSearch, BiDotsHorizontalRounded, BiTimeFive } from "react-icons/bi";
+import { blank, visible, type Data, type Doc } from "./model";
 import Editor from "./Editor";
 const home = "/asterone/";
+function activityMessage(action: string, label: string) {
+  const [verb, area] = action.split(" ", 2);
+  const nouns: Record<string, string> = { admin_users: "la cuenta administrativa", content_items: "el contenido", releases: "el lanzamiento", latest: "la novedad", visuals: "el visual", archive: "el archivo", media_assets: "el recurso", tracks: "la pista", content_links: "el enlace", content_assets: "la portada", profile: "el perfil", settings: "la configuración", contact: "el contacto" };
+  const verbs: Record<string, string> = { INSERT: "creó", UPDATE: "actualizó", DELETE: "eliminó" };
+  const title = nouns[area] || "un elemento";
+  if (area === "admin_users") return `${verbs[verb] || "actualizó"} ${title}`;
+  return `${verbs[verb] || "actualizó"} ${title}${label ? ` · ${label}` : ""}`;
+}
 export default function Panel({
   page,
   data,
   configured,
   quick,
+  userEmail,
 }: {
   quick?: boolean;
   page: string;
   data?: Data;
   configured: boolean;
+  userEmail?: string;
 }) {
   const router = useRouter();
   const [draft, edit] = useState<Doc | null>(() =>
@@ -28,6 +39,11 @@ export default function Panel({
   const [busy, start] = useTransition();
   const [search, find] = useState("");
   const [format, filter] = useState("");
+  const [collapsed, setCollapsed] = useState(false);
+  const [releaseView, setReleaseView] = useState<"table" | "grid">("table");
+  const [releaseFilter, setReleaseFilter] = useState("All");
+  const [releaseQuery, setReleaseQuery] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   function run(action: string, payload: unknown) {
     if (busy) return;
     start(async () => {
@@ -67,11 +83,7 @@ export default function Panel({
       }
     });
   }
-  const brand = (
-    <div className="brand">
-      ASTER ONE<span>RECORDS</span>
-    </div>
-  );
+  const brand = <img className="aster-logo" src="/aster-one/aster-one-white-800.png" alt="Aster One Records" />;
   const feedback = (
     <div role="status" className="feedback">
       {busy ? "Working…" : message}
@@ -82,6 +94,7 @@ export default function Panel({
       <main className="login">
         <div>
           {brand}
+          <p className="login-kicker">PRIVATE WORKSPACE</p>
           <h1>Private access</h1>
           <form
             onSubmit={(e) => {
@@ -101,11 +114,12 @@ export default function Panel({
             <label>
               Password
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 name="password"
                 autoComplete="current-password"
                 required
               />
+              <button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Hide" : "Show"}</button>
             </label>
             <button className="primary" disabled={!configured || busy}>
               Sign in →
@@ -115,6 +129,7 @@ export default function Panel({
             <p>Supabase connection required. Sign-in is unavailable.</p>
           )}
           {feedback}
+          <p className="login-foot">Access restricted to authorized staff</p>
         </div>
       </main>
     );
@@ -158,28 +173,27 @@ export default function Panel({
     window.scrollTo(0, 0);
   };
   return (
-    <div className="shell">
-      <aside>
-        {brand}
-        <nav>
-          {modules.map((m) => (
-            <Link
-              key={m}
-              aria-current={page === m ? "page" : undefined}
-              href={home + m}
-            >
-              {m === "profile" ? "Artist profile" : m}
-            </Link>
-          ))}
+    <div className={`shell ${collapsed ? "sidebar-collapsed" : ""}`}>
+      <aside className="sidebar">
+        <div className="sidebar-brand">{brand}<span className="workspace-tag">PRIVATE WORKSPACE</span></div>
+        <nav aria-label="Workspace navigation">
+          {([
+            ["WORKSPACE", [["dashboard", "Dashboard", BiGridAlt]]],
+            ["CONTENT", [["releases", "Releases", BiDisc], ["latest", "Latest", BiTimeFive], ["visuals", "Visuals", BiImage], ["archive", "Archive", BiArchive]]],
+            ["ARTIST", [["profile", "Artist Profile", BiUser], ["contact", "Contact", BiEnvelope]]],
+            ["RESOURCES", [["media", "Media Library", BiImage]]],
+            ["SYSTEM", [["integrations", "Integrations", BiLink], ["settings", "Settings", BiCog]]],
+          ] as const).map(([group, entries]) => <section className="nav-group" key={group}><div className="nav-heading">{group}</div>{entries.map(([m, label, Icon]) => <Link className="nav-link" key={m} title={collapsed ? label : undefined} aria-current={page === m ? "page" : undefined} href={home + m}><Icon/><span>{label}</span></Link>)}</section>)}
         </nav>
-        <button disabled={busy} onClick={() => run("logout", {})}>
-          Sign out
-        </button>
+        <div className="sidebar-bottom"><div className="account"><BiUser/><span><b>{userEmail?.split("@")[0] || "Workspace admin"}</b><small>{userEmail || "Administrator"}</small></span><button aria-label="Sign out" title="Sign out" disabled={busy} onClick={() => run("logout", {})}><BiLogOut/></button></div><div className="version">ASTER ONE CMS <span>0.4 BETA</span></div></div>
       </aside>
-      <main>
-        <div className="eyebrow">Brainstorm / Private CMS</div>
-        <div className="bar">
-          <h1>{page === "profile" ? "Artist profile" : page}</h1>
+      <main className="workspace-main">
+        <header className="topbar"><button className="icon-button collapse-toggle" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? <BiChevronRight/> : <BiChevronLeft/>}</button><div className="crumb"><span>Aster One Records</span><BiChevronRight/><b>{page === "profile" ? "Artist Profile" : page}</b></div><div className="topbar-user"><BiUser/><span>{userEmail}</span></div></header>
+        <div className="workspace-content">
+        <div className="bar page-heading">
+          <div><div className="eyebrow">WORKSPACE / {page === "dashboard" ? "OVERVIEW" : page.toUpperCase()}</div>
+          <h1>{page === "profile" ? "Artist profile" : page === "dashboard" ? "Overview" : page}</h1>
+          {page === "dashboard" && <p className="page-subtitle">Your label operations at a glance. <span>{new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"})}</span></p>}</div>
           {draft ? (
             <button
               onClick={() => {
@@ -188,13 +202,15 @@ export default function Panel({
             >
               Close editor
             </button>
+          ) : page === "dashboard" ? (
+            <Link className="primary" href={home+"releases?edit=1"}><BiPlus/> New Release</Link>
           ) : (
-            !["dashboard", "media", "integrations"].includes(page) && (
+            !["media", "integrations"].includes(page) && (
               <button
                 className="primary"
                 onClick={() => startDoc(single ? list[0] : undefined)}
               >
-                {single ? "Edit" : "+ New"}
+                {single ? "Edit" : <><BiPlus/> {page === "releases" ? "New Release" : "New entry"}</>}
               </button>
             )
           )}
@@ -203,42 +219,22 @@ export default function Panel({
         {page === "dashboard" ? (
           <>
             <div className="metrics">
-              {Object.entries(stats).map(([key, n]) => (
-                <div key={key}>
-                  {key}
-                  <strong>{n}</strong>
-                </div>
-              ))}
+              {Object.entries(stats).map(([key, n]) => <div className="metric-card" key={key}><div className="metric-label">{key}<span>↗</span></div><strong>{n}</strong><small>From your catalog</small></div>)}
             </div>
-            <h2>Featured release</h2>
-            <p>{featured?.title ?? "None selected"}</p>
-            <h2>Quick actions</h2>
-            <div className="actions">
-              {Object.entries({
-                releases: "New release",
-                media: "Upload media",
-                latest: "Create announcement",
-                profile: "Edit artist profile",
-              }).map(([m, text]) => (
-                <Link key={m} href={home + m + "?edit=1"}>
-                  {text} ↗
-                </Link>
-              ))}
+            <div className="dashboard-grid">
+              <section className="dash-panel"><div className="section-title"><div><span className="eyebrow">SPOTLIGHT</span><h2>Featured release</h2></div>{featured&&<span className="status-pill published">Published</span>}</div>
+                {featured ? <div className="featured-content">{featured.assets.find(a=>a.slot==="image")&&<img src={home+"file/"+featured.assets.find(a=>a.slot==="image")!.id} alt=""/>}<div><h3>{featured.title}</h3><p>{String(featured.fields.kind||"Release")} {featured.fields.date?`· ${featured.fields.date}`:""}</p><Link href={home+"releases"}>Manage release <BiChevronRight/></Link></div></div>:<div className="empty-state"><BiDisc/><b>No featured release yet</b><p>Feature a release from the catalog.</p><Link href={home+"releases"}>Open releases <BiChevronRight/></Link></div>}
+              </section>
+              <section className="dash-panel"><div className="section-title"><div><span className="eyebrow">SCHEDULE</span><h2>Upcoming releases</h2></div><Link href={home+"releases"}>View all <BiChevronRight/></Link></div>
+                {rel.filter(r=>r.status==="Scheduled"||(r.status!=="Archived"&&String(r.fields.date)>today)).sort((a,b)=>String(a.fields.date).localeCompare(String(b.fields.date))).slice(0,4).map(r=><div className="upcoming-item" key={r.id}><span className="upcoming-date">{String(r.fields.date||"TBA").slice(5)||"TBA"}</span><div><b>{r.title}</b><small>{String(r.fields.kind||"Release")}</small></div><span className={`status-pill ${r.status.toLowerCase()}`}>{r.status}</span></div>)}
+                {!rel.some(r=>r.status==="Scheduled"||(r.status!=="Archived"&&String(r.fields.date)>today))&&<div className="empty-state compact"><p>No upcoming releases scheduled.</p></div>}
+              </section>
             </div>
-            <h2>Recent activity</h2>
-            {!data.activity.length && <p>No changes recorded.</p>}
-            {data.activity.map((a, i) => (
-              <div key={i} className="row">
-                <span>
-                  {a.action} · {a.label}
-                </span>
-                <time>
-                  {new Date(a.created_at).toLocaleString("en-GB", {
-                    timeZone: zone,
-                  })}
-                </time>
-              </div>
-            ))}
+            <div className="dashboard-grid lower-grid"><section className="dash-panel"><div className="section-title"><div><span className="eyebrow">CATALOG</span><h2>Recent releases</h2></div><Link href={home+"releases"}>View catalog <BiChevronRight/></Link></div>
+              {rel.slice(0,5).map(r=><Link className="recent-release" key={r.id} href={home+"releases"}><span className="mini-cover">{r.assets.find(a=>a.slot==="image")&&<img src={home+"file/"+r.assets.find(a=>a.slot==="image")!.id} alt=""/>}</span><span><b>{r.title}</b><small>{String(r.fields.kind||"Release")}</small></span><span className={`status-pill ${r.status.toLowerCase()}`}>{r.status}</span><BiChevronRight/></Link>)}
+              {!rel.length&&<div className="empty-state compact"><p>Your catalog is ready for its first release.</p></div>}
+            </section><section className="dash-panel"><div className="section-title"><div><span className="eyebrow">SHORTCUTS</span><h2>Quick actions</h2></div></div><div className="actions quick-actions">{Object.entries({releases:"New release",media:"Upload media",latest:"Create announcement",profile:"Edit artist profile"}).map(([m,text])=><Link key={m} href={home+m+"?edit=1"}><BiPlus/>{text}<BiChevronRight/></Link>)}</div></section></div>
+            <section className="dash-panel activity-panel"><div className="section-title"><div><span className="eyebrow">AUDIT TRAIL</span><h2>Recent activity</h2></div><BiTimeFive/></div>{!data.activity.length&&<div className="empty-state compact"><p>No changes recorded.</p></div>}{data.activity.map((a,i)=><div key={i} className="row"><span>{activityMessage(a.action,a.label)}</span><time>{new Date(a.created_at).toLocaleString("en-GB",{timeZone:zone})}</time></div>)}</section>
           </>
         ) : page === "integrations" ? (
           <>
@@ -331,11 +327,14 @@ export default function Panel({
           />
         ) : (
           <>
+            {page === "releases" && <div className="release-toolbar"><label className="search-field"><BiSearch/><input type="search" placeholder="Search releases" value={releaseQuery} onChange={e=>setReleaseQuery(e.target.value)}/></label><select aria-label="Filter releases" value={releaseFilter} onChange={e=>setReleaseFilter(e.target.value)}><option>All</option>{["Published","Draft","Scheduled","Archived"].map(s=><option key={s}>{s}</option>)}</select><div className="view-switch"><button aria-pressed={releaseView==="table"} onClick={()=>setReleaseView("table")} aria-label="Table view">☷</button><button aria-pressed={releaseView==="grid"} onClick={()=>setReleaseView("grid")} aria-label="Grid view">▦</button></div></div>}
             {page === "settings" && (
               <Link href={home + "contact"}>Manage contact categories →</Link>
             )}
             {!list.length ? (
-              <p>No entries yet.</p>
+              <div className="empty-state"><BiDisc/><b>No {page} yet</b><p>Entries you create will appear here.</p>{!single&&<button className="secondary" onClick={()=>startDoc()}><BiPlus/> Create first entry</button>}</div>
+            ) : page === "releases" && releaseView === "grid" ? (
+              <div className="release-grid">{list.filter(i=>(releaseFilter==="All"||i.status===releaseFilter)&&i.title.toLowerCase().includes(releaseQuery.toLowerCase())).map(item=><article className="release-card" key={item.id}><div className="release-cover">{item.assets.find(a=>a.slot==="image")?<img src={home+"file/"+item.assets.find(a=>a.slot==="image")!.id} alt=""/>:<BiDisc/>}<span className={`status-pill ${item.status.toLowerCase()}`}>{item.status}</span><button className="card-edit" aria-label={`Edit ${item.title}`} onClick={()=>startDoc(item)}><BiDotsHorizontalRounded/></button></div><h3>{item.title}</h3><p>{String(item.fields.kind||"Release")} {item.fields.date?`· ${item.fields.date}`:""}</p><div className="card-actions"><button onClick={()=>startDoc(item)}>Edit details</button><button onClick={()=>confirm(`Permanently delete ${item.title}?`)&&run("delete",{id:item.id,updated_at:item.updated_at})}>Delete</button></div></article>)}</div>
             ) : (
               <div className="table">
                 <table>
@@ -347,10 +346,10 @@ export default function Panel({
                     </tr>
                   </thead>
                   <tbody>
-                    {list.map((item) => (
+                    {list.filter(i=>page!=="releases"||((releaseFilter==="All"||i.status===releaseFilter)&&i.title.toLowerCase().includes(releaseQuery.toLowerCase()))).map((item) => (
                       <tr key={item.id}>
-                        <td>{item.title}</td>
-                        <td>{visible(item) ? "Published" : item.status}</td>
+                        <td><span className="release-table-title">{page==="releases"&&<span className="mini-cover">{item.assets.find(a=>a.slot==="image")&&<img src={home+"file/"+item.assets.find(a=>a.slot==="image")!.id} alt=""/>}</span>}<span><b>{item.title}</b><small>{item.slug||"Content entry"}</small></span></span></td>
+                        <td><span className={`status-pill ${item.status.toLowerCase()}`}>{visible(item) ? "Published" : item.status}</span></td>
                         <td>
                           <div className="actions">
                             <button onClick={() => startDoc(item)}>Edit</button>
@@ -425,6 +424,7 @@ export default function Panel({
             )}
           </>
         )}
+        </div>
       </main>
     </div>
   );
