@@ -208,8 +208,7 @@ export default function Scene() {
         </div>
       </section>
       <footer className="flex items-center justify-between">
-        <span>Independent Electronic Artist</span>
-        <i aria-hidden />
+        <a href="mailto:info@itsmebrainstorm.com">info@itsmebrainstorm.com</a>
         <span>Est. Brainstorm</span>
       </footer>
     </main>

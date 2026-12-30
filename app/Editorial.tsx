@@ -112,14 +112,24 @@ function Music() {
           change={setType}
         />
       </div>
-      <div className="covers">
+      <div className="release-list">
         {filtered.map((r) => (
-          <Link className="music-card" key={r.slug} href={"/music/" + r.slug} scroll={false}>
-            <ReleaseArt key={r.artwork?.src} image={r.artwork} />
-            <h2>{r.title}</h2>
-            <small>
-              {[r.date?.slice(0, 4), r.type].filter(Boolean).join(" · ")}
-            </small>
+          <Link className="release-row" key={r.slug} href={"/music/" + r.slug} scroll={false}>
+            <div className="release-row-art" aria-hidden="true">
+              <ReleaseArt key={r.artwork?.src} image={r.artwork} />
+            </div>
+            <div className="release-row-name">
+              <h2>{r.title}</h2>
+              <p>{r.artist || "Brainstorm"}</p>
+            </div>
+            <div className="release-row-meta">
+              <span>{r.type}</span>
+              {r.date && <time dateTime={r.date}>{r.date.slice(0, 4)}</time>}
+            </div>
+            <svg className="release-row-arrow" width="16" height="16" viewBox="0 0 16 16"
+              fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M3 8h10m-4-4 4 4-4 4" />
+            </svg>
           </Link>
         ))}
       </div>

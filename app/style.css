@@ -206,16 +206,17 @@ footer {
   text-transform: uppercase;
   letter-spacing: 0.24em;
   color: #bbb;
+  gap: 0.75rem;
 }
-
-i {
-  position: absolute;
-  left: 50%;
-  width: 17px;
-  height: 17px;
-  border: solid #eee;
-  border-width: 0 1px 1px 0;
-  transform: translate(-50%, -30%) rotate(45deg);
+footer a {
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+footer a:hover {
+  color: white;
+}
+footer span:last-child {
+  text-align: right;
 }
 footer span:last-child:before {
   content: "///";
@@ -270,10 +271,6 @@ footer span:last-child:before {
   .option {
     gap: 6px;
     font-size: 10px;
-  }
-  footer span:first-child {
-    max-width: 40%;
-    line-height: 1.8;
   }
 }
 @media (max-width: 550px) {

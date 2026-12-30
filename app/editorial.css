@@ -115,7 +115,7 @@ select {
 .editorial article,
 .inquiry,
 .films,
-.covers {
+.release-list {
   width: 100%;
 }
 .editorial article + article,
@@ -162,25 +162,55 @@ select {
   border-bottom: 1px solid #777;
   padding: 0.45em;
 }
-.covers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(12px, 2vw, 24px);
-  margin-block: 1.6rem;
+.release-list {
+  margin-block: 1.25rem;
+  border-top: 1px solid #333;
 }
-.editorial:has(.covers),
+.editorial:has(.release-list),
 .editorial:has(.music-detail) {
   container-type: inline-size;
 }
-.music-card {
-  display: block;
+.editorial .release-row {
+  display: grid;
+  grid-template-columns: clamp(80px, 16cqw, 96px) minmax(0, 1fr) minmax(7.5em, auto) 16px;
+  align-items: center;
+  gap: clamp(10px, 3cqw, 22px);
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #333;
+  text-decoration: none;
+}
+.editorial .release-row:hover,
+.editorial .release-row:focus-visible {
+  background: #101010;
+  text-decoration: none;
+}
+.release-row-art,
+.release-row-name {
   min-width: 0;
 }
-.music-card:only-child {
-  grid-column: 1 / -1;
-  width: min(100%, 340px);
+.editorial .release-row h2 {
+  margin: 0;
+  font-size: clamp(15px, 3.2cqw, 22px);
+  line-height: 1.25;
+  color: #fff;
 }
-.editorial .music-card:hover,
+.release-row-name p {
+  margin: 0.2rem 0 0;
+  font-size: 0.84em;
+  color: #aaa;
+}
+.release-row-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8em;
+  font-size: 0.72em;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #bbb;
+}
+.release-row-arrow {
+  color: #999;
+}
 .editorial .music-detail a:hover,
 .editorial .music-back:hover {
   text-decoration: none;
@@ -215,19 +245,22 @@ select {
   border-radius: 50%;
   background: radial-gradient(circle, #888 0 4%, transparent 5% 19%, #444 20%, transparent 21% 37%, #333 38%, transparent 39%);
 }
-.editorial .music-card h2 {
-  margin: 0.65rem 0 0;
-  font-size: 1em;
-  line-height: 1.3;
-}
-.music-card small,
 .music-meta {
   color: #aaa;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .music-card:hover .music-art {
+  .editorial .release-row {
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+  .release-row-arrow {
+    transition: transform 220ms ease, color 220ms ease;
+  }
+  .release-row:hover .music-art {
     border-color: #888;
-    transform: translateY(-3px);
+  }
+  .release-row:hover .release-row-arrow {
+    color: #fff;
+    transform: translateX(2px);
   }
 }
 .music-detail {
@@ -277,12 +310,19 @@ select {
   border-bottom: 1px solid #333;
 }
 @container (max-width: 560px) {
-  .covers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .music-release { grid-template-columns: minmax(0, 1fr); }
   .music-release > .music-art { max-width: 420px; }
 }
-@container (max-width: 300px) {
-  .covers { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 430px) {
+  .editorial .release-row {
+    grid-template-columns: clamp(64px, 22cqw, 80px) minmax(0, 1fr) 16px;
+    grid-template-areas: "cover name arrow" "cover meta arrow";
+    row-gap: 0.2em;
+  }
+  .release-row-art { grid-area: cover; }
+  .release-row-name { grid-area: name; align-self: end; }
+  .release-row-meta { grid-area: meta; align-self: start; justify-content: flex-start; }
+  .release-row-arrow { grid-area: arrow; }
 }
 .entry {
   display: grid;
