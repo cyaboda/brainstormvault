@@ -221,20 +221,29 @@ function Visuals() {
   return catalog.visuals.length ? (
     <div className="films">
       {catalog.visuals.map((v) => (
-        <div key={v.url}>
-          <a href={v.url} target="_blank" rel="noopener noreferrer">
+        <article className="film-row" key={v.url}>
+          <a className="film-thumbnail" href={v.url} target="_blank" rel="noopener noreferrer" aria-label={`Play ${v.title}`}>
             <VisualArt key={v.url} image={v.thumbnail} fallback={v.thumbnailFallback} url={v.url} />
+            <span className="film-play" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+                <path d="M6 3.8v10.4L14 9 6 3.8Z" />
+              </svg>
+            </span>
+          </a>
+          <div className="film-info">
             <small>{v.kind}</small>
             <h2>
-              {v.title} <Arrow />
+              <a href={v.url} target="_blank" rel="noopener noreferrer">
+                {v.title} <Arrow />
+              </a>
             </h2>
-          </a>
-          <p>{v.date}</p>
-          <p>{v.description}</p>
-          {v.related && (
-            <Link href={"/music/" + v.related}>Related release</Link>
-          )}
-        </div>
+            {v.date && <p className="film-date">{v.date}</p>}
+            {v.description && <p>{v.description}</p>}
+            {v.related && (
+              <Link className="film-related" href={"/music/" + v.related}>Related release</Link>
+            )}
+          </div>
+        </article>
       ))}
     </div>
   ) : (

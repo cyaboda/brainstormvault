@@ -152,22 +152,78 @@ select {
 .latest-copy p { margin: 0.8rem 0; }
 .latest-copy .outlets { margin-top: 0.8rem; }
 .films {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: clamp(14px, 2.2vw, 28px);
+  display: block;
 }
-.films > div { min-width: 0; }
-.films > div > a { display: block; }
+.films > .film-row {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(16px, 2.4vw, 28px);
+  min-width: 0;
+  padding: 1.1rem 0;
+  border-top: 1px solid #333;
+  transition: border-color 220ms ease;
+}
+.films > .film-row:first-child { border-top: 0; }
+.film-thumbnail {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #111;
+}
 .editorial .films img {
   display: block;
+  width: 100%;
+  height: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  margin: 0 0 0.8rem;
+  margin: 0;
   background: #111;
-  border: 1px solid #333;
+  transition: transform 240ms ease, opacity 240ms ease;
 }
-.films h2 { margin-top: 0.35rem; }
-.films > div > p { margin: 0.45rem 0; }
+.film-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  opacity: 0.82;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+.film-play svg {
+  width: 38px;
+  height: 38px;
+  padding: 10px;
+  border: 1px solid currentColor;
+}
+.film-info { min-width: 0; }
+.film-info > small { color: #aaa; }
+.film-info h2 { margin: 0.3rem 0 0.45rem; }
+.film-info h2 a { text-decoration: none; }
+.film-info p { margin: 0.35rem 0; }
+.film-date { color: #888 !important; font-size: 0.82em; }
+.editorial .film-related {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.76em;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .film-row:hover { border-color: #777; }
+  .film-thumbnail:hover img { transform: scale(1.025); }
+  .film-thumbnail:hover .film-play { opacity: 1; transform: scale(1.06); }
+}
+@media (max-width: 600px) {
+  .films > .film-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.9rem 0;
+  }
+  .film-thumbnail { max-width: 100%; }
+}
 .manager-contact {
   display: flex;
   flex-wrap: wrap;
