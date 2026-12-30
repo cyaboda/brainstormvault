@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   if (!configured) return fail("Database connection required.", 503);
   const action = req.nextUrl.searchParams.get("action");
   const length = Number(req.headers.get("content-length"));
-  if (!length || length > (action === "upload" ? 10600000 : 512000))
+  if (!length || length > (action === "upload" || action === "artwork" ? 10600000 : 512000))
     return fail("Check request size.", 413);
   try {
     if (action === "login") {
@@ -57,19 +57,25 @@ export async function POST(req: NextRequest) {
     }
     const db = await authorized();
     if (!db) return fail("Sign in with an authorized account.", 403);
-    if (action === "upload") {
+    if (action === "upload" || action === "artwork") {
       try {
-        await upload(db, (await req.formData()).get("file") as File);
+        const file = (await req.formData()).get("file");
+        if (!(file instanceof File)) return fail("Choose a file to upload.");
+        if (action === "artwork" && !["image/jpeg", "image/png", "image/webp"].includes(file.type))
+          return fail("Artwork must be JPEG, PNG or WebP.");
+        return NextResponse.json({ ok: true, asset: await upload(db, file) });
       } catch {
         return fail(
           "Upload rejected. Check file type, size and Storage configuration.",
         );
       }
-      return success();
     }
     const body = await req.json();
     if (action === "save") {
       const doc = schema.parse(body);
+      if (doc.module === "releases") {
+        doc.fields.year = typeof doc.fields.date === "string" ? doc.fields.date.slice(0, 4) : "";
+      }
       if (doc.related_id) {
         const { data } = await db
           .from("content_items")
@@ -103,7 +109,7 @@ export async function POST(req: NextRequest) {
       if (error)
         return fail(
           error.code === "23505"
-            ? "Slug or singleton already exists."
+            ? doc.module === "releases" ? "This release slug is already in use." : "This item already exists."
             : "Save failed. Reload and check references.",
           409,
         );

@@ -91,6 +91,7 @@ export async function upload(db: DB, file: File) {
     await storage.remove([id]);
     throw Error("Could not register the asset.");
   }
+  return { id, name: file.name, mime, bytes: data.length, used: false };
 }
 export async function serve(id: string, preview: boolean) {
   const unavailable = () =>

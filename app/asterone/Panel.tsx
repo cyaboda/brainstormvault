@@ -74,7 +74,7 @@ export default function Panel({
           action === "upload"
             ? "File uploaded."
             : action === "save"
-              ? "Content saved."
+              ? (payload as Doc).status === "Published" ? "Changes published." : "Changes saved."
               : "Deleted.",
         );
         router.refresh();
@@ -185,7 +185,7 @@ export default function Panel({
             ["SYSTEM", [["integrations", "Integrations", BiLink], ["settings", "Settings", BiCog]]],
           ] as const).map(([group, entries]) => <section className="nav-group" key={group}><div className="nav-heading">{group}</div>{entries.map(([m, label, Icon]) => <Link className="nav-link" key={m} title={collapsed ? label : undefined} aria-current={page === m ? "page" : undefined} href={home + m}><Icon/><span>{label}</span></Link>)}</section>)}
         </nav>
-        <div className="sidebar-bottom"><div className="account"><BiUser/><span><b>{userEmail?.split("@")[0] || "Workspace admin"}</b><small>{userEmail || "Administrator"}</small></span><button aria-label="Sign out" title="Sign out" disabled={busy} onClick={() => run("logout", {})}><BiLogOut/></button></div><div className="version">ASTER ONE CMS <span>0.4 BETA</span></div></div>
+        <div className="sidebar-bottom"><div className="account"><BiUser/><span><b>{userEmail?.split("@")[0] || "Workspace admin"}</b><small>{userEmail || "Administrator"}</small></span><button aria-label="Sign out" title="Sign out" disabled={busy} onClick={() => run("logout", {})}><BiLogOut/></button></div><div className="version">ASTER ONE CMS <span>0.4.1 BETA</span></div></div>
       </aside>
       <main className="workspace-main">
         <header className="topbar"><button className="icon-button collapse-toggle" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>{collapsed ? <BiChevronRight/> : <BiChevronLeft/>}</button><div className="crumb"><span>Aster One Records</span><BiChevronRight/><b>{page === "profile" ? "Artist Profile" : page}</b></div><div className="topbar-user"><BiUser/><span>{userEmail}</span></div></header>

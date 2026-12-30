@@ -227,6 +227,17 @@ export type Asset = {
   created_at: string;
   used: boolean;
 };
+export type ArtworkAsset = Omit<Asset, "created_at">;
+export function releaseSlug(title: string) {
+  return title.normalize("NFKD")
+    .replace(/\p{Mark}/gu, "")
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 150)
+    .replace(/-$/, "");
+}
 export type Data = {
   items: Doc[];
   media: Asset[];

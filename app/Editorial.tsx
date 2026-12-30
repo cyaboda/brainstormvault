@@ -13,6 +13,20 @@ import {
 function Art({ image }: { image?: ImageAsset }) {
   return image ? <img src={image.src} alt={image.alt} /> : null;
 }
+function ReleaseArt({ image, eager }: { image?: ImageAsset; eager?: boolean }) {
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  return (
+    <div className="music-art">
+      {status !== "ready" && (
+        <span className="music-art-fallback" role="img" aria-label={image && status === "loading" ? "Loading artwork" : "Artwork unavailable"} />
+      )}
+      {image && status !== "failed" && (
+        <img src={image.src} alt={image.alt} loading={eager ? "eager" : "lazy"} data-ready={status === "ready"}
+          onLoad={() => setStatus("ready")} onError={() => setStatus("failed")} />
+      )}
+    </div>
+  );
+}
 function Arrow() {
   return (
     <svg
@@ -73,10 +87,10 @@ function Music() {
   const [year, setYear] = useState("");
   const [type, setType] = useState("");
   const list = [...catalog.releases].sort((a, b) =>
-    b.date.localeCompare(a.date),
+    (b.date ?? "").localeCompare(a.date ?? ""),
   );
   const filtered = list.filter(
-    (r) => r.date.startsWith(year) && (!type || type === r.type),
+    (r) => (r.date ?? "").startsWith(year) && (!type || type === r.type),
   );
   if (!list.length)
     return (
@@ -87,7 +101,7 @@ function Music() {
       <div className="filters">
         <Filter
           name="years"
-          values={list.map((r) => r.date.slice(0, 4))}
+          values={list.map((r) => r.date?.slice(0, 4)).filter(Boolean)}
           value={year}
           change={setYear}
         />
@@ -100,11 +114,11 @@ function Music() {
       </div>
       <div className="covers">
         {filtered.map((r) => (
-          <Link key={r.slug} href={"/music/" + r.slug}>
-            <Art image={r.artwork} />
+          <Link className="music-card" key={r.slug} href={"/music/" + r.slug} scroll={false}>
+            <ReleaseArt key={r.artwork?.src} image={r.artwork} />
             <h2>{r.title}</h2>
             <small>
-              {r.type} · {r.date}
+              {[r.date?.slice(0, 4), r.type].filter(Boolean).join(" · ")}
             </small>
           </Link>
         ))}
@@ -116,22 +130,31 @@ function Music() {
   );
 }
 function Detail({ record: r }: { record: Release }) {
+  const releaseDate = new Date(r.date + "T00:00:00Z");
+  const date = Number.isFinite(releaseDate.getTime()) && new Intl.DateTimeFormat("en", {
+    dateStyle: "long", timeZone: "UTC",
+  }).format(releaseDate);
   return (
-    <>
-      <Link href="/music">← Discography</Link>
-      <Art image={r.artwork} />
-      <small>
-        {r.type} · {r.date}
-      </small>
-      <p>{r.description}</p>
-      <ol>
-        {r.tracks.map((track, i) => (
-          <li key={i}>{track}</li>
-        ))}
-      </ol>
-      {r.credits && <p>Credits · {r.credits}</p>}
-      <Platforms items={r.platforms} />
-    </>
+    <div className="music-detail">
+      <div className="music-release">
+        <ReleaseArt key={r.artwork?.src} image={r.artwork} eager />
+        <div className="music-release-info">
+          <p className="music-artist">{r.artist || "Brainstorm"}</p>
+          <p className="music-meta">{r.type}{date && <> · <time dateTime={r.date}>{date}</time></>}</p>
+          {(r.genre || r.subgenre) && <p className="music-meta">{[r.genre, r.subgenre].filter(Boolean).join(" / ")}</p>}
+          {r.description && <p className="music-copy">{r.description}</p>}
+          {r.platforms.length > 0 && <Platforms items={r.platforms} />}
+        </div>
+      </div>
+      {r.tracks.length > 0 && <section className="music-detail-section">
+        <h2>Tracklist</h2>
+        <ol>{r.tracks.map((track, i) => <li key={i}>{track}</li>)}</ol>
+      </section>}
+      {r.credits && <section className="music-detail-section">
+        <h2>Credits</h2>
+        <p className="music-copy">{r.credits}</p>
+      </section>}
+    </div>
   );
 }
 function Latest() {
@@ -285,8 +308,8 @@ export default function Editorial({ path }: { path: string }) {
   const View = views[section];
   return (
     <>
-      <Link className="return" href="/" scroll={false}>
-        ← Home
+      <Link className={release ? "return music-back" : "return"} href={release ? "/music" : "/"} scroll={false}>
+        {release ? "← Discography" : "← Home"}
       </Link>
       <h1 tabIndex={-1}>{release?.title ?? section}</h1>
       {release ? <Detail record={release} /> : <View />}

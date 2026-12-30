@@ -22,7 +22,10 @@ export type Release = {
   title: string;
   type: "Single" | "EP" | "Album" | "Remix";
   date: string;
-  artwork: ImageAsset;
+  artwork?: ImageAsset;
+  artist?: string;
+  genre?: string;
+  subgenre?: string;
   tracks: string[];
   credits?: string;
   description?: string;

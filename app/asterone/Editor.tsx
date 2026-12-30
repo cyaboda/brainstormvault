@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Artwork from "./Artwork";
 import {
   statuses,
   forms,
@@ -6,6 +7,9 @@ import {
   platforms,
   addresses,
   privateKeys,
+  releaseSlug,
+  schema,
+  type ArtworkAsset,
   type Data,
   type Doc,
 } from "./model";
@@ -40,6 +44,8 @@ const emptyTrack = {
 };
 const labels = (k: string) =>
   names[k] || k.replace(/Es$/, " · ES").replace(/_/g, " ");
+const tabs = ["Overview", "Artwork", "Tracklist", "Platforms", "Distribution", "Publishing"];
+const publishingFields = ["music", "featured", "presave"];
 function isoLocal(utc: string, zone: string) {
   return new Intl.DateTimeFormat("sv-SE", {
     year: "numeric",
@@ -78,9 +84,39 @@ export default function Editor({
   const [d, set] = useState(initial);
   const [preview, show] = useState(false);
   const [activeTab, setActiveTab] = useState("Overview");
-  const patch = (change: Partial<Doc>) => set({ ...d, ...change });
+  const [manualSlug, setManualSlug] = useState(!!initial.id);
+  const [uploading, setUploading] = useState(false);
+  const [localMedia, setLocalMedia] = useState<ArtworkAsset[]>([]);
+  const [formError, setFormError] = useState("");
+  const patch = (change: Partial<Doc>) => set((current) => ({ ...current, ...change }));
   const m = d.module;
   const release = m === "releases";
+  const dirty = JSON.stringify(d) !== JSON.stringify(initial);
+  const duplicate = release && !!d.slug && data.items.some((item) => item.id !== d.id && item.slug === d.slug);
+  const year = String(d.fields.date ?? "").slice(0, 4);
+  const tab = (label: string) => ({
+    id: "editor-" + label,
+    hidden: release && activeTab !== label,
+    ...(release && { "aria-labelledby": "tab-" + label, role: "tabpanel" }),
+  });
+  function chooseArtwork(id?: string) {
+    set((current) => ({
+      ...current,
+      assets: [
+        ...current.assets.filter((asset) => asset.slot !== "image"),
+        ...(id ? [{ id, slot: "image" as const }] : []),
+      ],
+    }));
+  }
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const selected = data.items.find((i) => i.id === d.related_id);
   const cover =
     d.assets.find((a) => a.slot === "image") ??
@@ -199,11 +235,34 @@ export default function Editor({
   return (
     <form
       className="content-editor"
+      noValidate={release}
       onSubmit={(e) => {
         e.preventDefault();
+        if (busy || uploading) return;
+        const doc = {
+          ...d,
+          fields: release ? { ...d.fields, year } : d.fields,
+          links: d.links.filter((l) => l.url || (release && l.label)),
+          publish_at: d.status === "Scheduled" ? d.publish_at : null,
+        };
+        if (release) {
+          const result = schema.safeParse(doc);
+          if (duplicate || !result.success) {
+            const issue = result.success ? undefined : result.error.issues[0];
+            const location = String(issue?.path[0] ?? "");
+            setActiveTab(({ tracks: "Tracklist", links: "Platforms", private: "Distribution",
+              publish_at: "Publishing" } as Record<string, string>)[location]
+              ?? (issue?.message.includes("cover") ? "Artwork"
+                : issue?.message.includes("publication date") ? "Publishing" : "Overview"));
+            setFormError(duplicate ? "This release slug is already in use."
+              : [issue?.path.join(" "), issue?.message].filter(Boolean).join(": "));
+            return;
+          }
+        }
+        setFormError("");
         if (
-          d.status === "Published" &&
-          !confirm("Publish these changes on the website?")
+          (d.status === "Published" || (release && d.status === "Scheduled")) &&
+          !confirm(d.status === "Scheduled" ? "Schedule this release for publication?" : "Publish these changes on the website?")
         )
           return;
         if (
@@ -213,14 +272,24 @@ export default function Editor({
           !confirm("Remove current publication?")
         )
           return;
-        save({
-          ...d,
-          links: d.links.filter((l) => l.url),
-          publish_at: d.status === "Scheduled" ? d.publish_at : null,
-        });
+        save(doc);
       }}
     >
-      {release && <nav className="editor-tabs" aria-label="Release editor sections">{[["Overview","overview-section"],["Artwork","artwork-section"],["Tracklist","tracklist-section"],["Platforms","platforms-section"],["Distribution","distribution-section"],["Publishing","publishing-section"]].map(([label,id])=><button type="button" key={label} aria-current={activeTab===label?"step":undefined} onClick={()=>{setActiveTab(label);document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"})}}>{label}</button>)}</nav>}
+      {release && <div className="editor-tabs" role="tablist" aria-label="Release editor sections">
+        {tabs.map((label, index) => <button type="button" key={label} role="tab" id={"tab-" + label}
+          aria-controls={"editor-" + label} aria-selected={activeTab === label} tabIndex={activeTab === label ? 0 : -1}
+          onClick={() => setActiveTab(label)}
+          onKeyDown={(event) => {
+            const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, Home: -index, End: tabs.length - 1 - index };
+            if (!(event.key in offsets)) return;
+            event.preventDefault();
+            const next = tabs[(index + offsets[event.key] + tabs.length) % tabs.length];
+            setActiveTab(next);
+            document.getElementById("tab-" + next)?.focus();
+          }}>{label}</button>)}
+      </div>}
+      {formError && <p role="alert">{formError}</p>}
+      <div {...tab("Overview")}>
       <h2 id="overview-section">{release ? "Overview" : "Website publication"}</h2>
       <div className="grid">
         <label>
@@ -232,7 +301,10 @@ export default function Editor({
           <input
             required
             value={d.title}
-            onChange={(e) => patch({ title: e.target.value })}
+            onChange={(e) => patch({
+              title: e.target.value,
+              ...(release && !manualSlug && { slug: releaseSlug(e.target.value) }),
+            })}
           />
         </label>
         {release && (
@@ -242,11 +314,17 @@ export default function Editor({
               value={d.slug || ""}
               required
               pattern="[a-z0-9]+(-[a-z0-9]+)*"
-              onChange={(e) => patch({ slug: e.target.value })}
+              aria-invalid={duplicate || undefined}
+              aria-describedby="slug-note"
+              onChange={(e) => {
+                setManualSlug(true);
+                patch({ slug: e.target.value });
+              }}
             />
+            <small id="slug-note">{duplicate ? "This release slug is already in use." : "/music/" + (d.slug || "release-slug")}</small>
           </label>
         )}
-        <label id="publishing-section">
+        {!release && <><label id="publishing-section">
           Status
           <select
             value={d.status}
@@ -269,7 +347,7 @@ export default function Editor({
               }
             />
           </label>
-        )}
+        )}</>}
         {!["contact", "profile", "settings"].includes(m) && (
           <label>
             Display order
@@ -318,8 +396,20 @@ export default function Editor({
         </p>
       )}
       <h2>Content</h2>
-      <div className="grid">{forms[m].map((k) => field(k))}</div>
-      {m !== "contact" && (
+      <div className="grid">{forms[m].filter((key) => !release || (key !== "year" && !publishingFields.includes(key))).map((k) => field(k))}
+        {release && <label>Year<input value={year} readOnly /></label>}
+      </div>
+      </div>
+      {release && <div {...tab("Artwork")}>
+        <h2>Artwork</h2>
+        <Artwork id={cover?.id} media={[...localMedia, ...data.media.filter((entry) => !localMedia.some((asset) => asset.id === entry.id))]}
+          disabled={busy} change={chooseArtwork} uploading={setUploading}
+          uploaded={(asset) => {
+            setLocalMedia((entries) => [asset, ...entries]);
+            chooseArtwork(asset.id);
+          }} />
+      </div>}
+      {!release && m !== "contact" && (
         <>
           <h2 id="artwork-section">{release ? "Artwork" : "Library"}</h2>
           <div className="grid">
@@ -332,7 +422,7 @@ export default function Editor({
         </>
       )}
       {release && (
-        <>
+        <div {...tab("Tracklist")}>
           <h2 id="tracklist-section">Tracklist</h2>
           {d.tracks.map((t, i) => (
             <fieldset key={i}>
@@ -390,10 +480,10 @@ export default function Editor({
           >
             + Add track
           </button>
-        </>
+        </div>
       )}
       {["releases", "latest", "archive"].includes(m) && (
-        <>
+        <div {...tab("Platforms")}>
           <h2 id="platforms-section">Platforms</h2>
           <datalist id="platforms">
             {platforms.map((p) => (
@@ -439,18 +529,30 @@ export default function Editor({
           >
             + Add platform or link
           </button>
-        </>
+        </div>
       )}
       {(release || m === "settings") && (
-        <>
+        <div {...tab("Distribution")}>
           <h2 id="distribution-section">Distribution · Private</h2>
           <div className="grid">
             {(release ? privateKeys : ["preferences"]).map((k) =>
               field(k, true),
             )}
           </div>
-        </>
+        </div>
       )}
+      {release && <div {...tab("Publishing")}>
+        <h2>Publishing</h2>
+        <div className="grid">
+          <label>Status<select value={d.status} onChange={(event) => patch({ status: event.target.value as Doc["status"] })}>
+            {statuses.map((status) => <option key={status}>{status}</option>)}
+          </select></label>
+          {d.status === "Scheduled" && <label>Publish at · {zone}<input type="datetime-local" required
+            value={d.publish_at ? isoLocal(d.publish_at, zone) : ""}
+            onChange={(event) => patch({ publish_at: toUtc(event.target.value, zone) })} /></label>}
+          {publishingFields.map((key) => field(key))}
+        </div>
+      </div>}
       {preview && (
         <article>
           <h2>Website preview</h2>
@@ -479,7 +581,8 @@ export default function Editor({
         <button type="button" onClick={() => show(!preview)}>
           {preview ? "Hide preview" : "Preview"}
         </button>
-        <button className="primary" disabled={busy}>
+        {release && <span role="status">{dirty ? "Unsaved changes" : "No unsaved changes"}</span>}
+        <button className="primary" disabled={busy || uploading}>
           Save changes
         </button>
       </div>
