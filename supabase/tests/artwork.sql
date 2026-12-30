@@ -25,6 +25,14 @@ do $$begin
     raise exception 'Only the published cover should be downloadable';
   end if;
 end$$;
+select set_config('storage.operation','object.get_authenticated_info',true);
+do $$begin
+  if (select array_agg(name order by name) from storage.objects
+      where bucket_id='brainstorm-library' and name like 'test-%')
+      is distinct from array['test-live.png'] then
+    raise exception 'The Storage metadata lookup must see only the published cover';
+  end if;
+end$$;
 select set_config('storage.operation','storage.object.list',true);
 do $$begin
   if exists(select from storage.objects where bucket_id='brainstorm-library') then
