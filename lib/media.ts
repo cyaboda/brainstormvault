@@ -1,15 +1,73 @@
 import "server-only";
-import sharp from "sharp";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { anonymous, authorized } from "./supabase";
 import { z } from "zod";
 export const bucket = "brainstorm-library";
 type DB = NonNullable<Awaited<ReturnType<typeof authorized>>>;
+const maxBytes = 10 * 1024 * 1024;
+const maxPixels = 40_000_000;
+
+async function normalizeImage(file: File) {
+  const mime = file.type;
+  if (
+    !(
+      (mime === "image/jpeg" && /\.jpe?g$/i.test(file.name)) ||
+      (mime === "image/png" && /\.png$/i.test(file.name)) ||
+      (mime === "image/webp" && /\.webp$/i.test(file.name))
+    )
+  )
+    throw Error("Invalid image type.");
+
+  const { env } = await getCloudflareContext({ async: true });
+  const images = env.CMS_IMAGES;
+  if (!images) throw Error("Image processing unavailable.");
+
+  const info = await images.info(file.stream());
+  if (info.format !== mime) throw Error("Invalid image type.");
+  if (
+    !("width" in info) ||
+    !Number.isSafeInteger(info.width) ||
+    !Number.isSafeInteger(info.height) ||
+    info.width <= 0 ||
+    info.height <= 0 ||
+    info.width * info.height > maxPixels
+  )
+    throw Error("Image exceeds 40 megapixels or has invalid dimensions.");
+
+  // Cloudflare applies embedded orientation when re-encoding the image.
+  const output = await images.input(file.stream()).output({ format: mime, anim: false, quality: 80 });
+  const response = output.response();
+  if (!response.ok || response.headers.get("Content-Type") !== mime || !response.body)
+    throw Error("Invalid image output.");
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw Error("File exceeds 10 MB.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (!size) throw Error("Invalid image output.");
+  return Buffer.concat(chunks, size);
+}
+
 export async function upload(db: DB, file: File) {
-  if (!file?.size || file.size > 10485760 || file.name.length > 230)
+  if (!file?.size || file.size > maxBytes || file.name.length > 230)
     throw Error("Choose a file up to 10 MB.");
-  let data = Buffer.from(await file.arrayBuffer());
+  let data: Buffer;
   const mime = file.type;
   if (mime === "application/pdf") {
+    data = Buffer.from(await file.arrayBuffer());
     if (
       !/\.pdf$/i.test(file.name) ||
       data.subarray(0, 5).toString() !== "%PDF-" ||
@@ -17,19 +75,8 @@ export async function upload(db: DB, file: File) {
     )
       throw Error("Invalid PDF.");
   } else {
-    const image = sharp(data, { limitInputPixels: 40000000, failOn: "error" });
-    const { format } = await image.metadata();
-    if (
-      !["jpeg", "png", "webp"].includes(format) ||
-      mime !== "image/" + format ||
-      !(
-        format === "jpeg" ? /\.jpe?g$/i : new RegExp("\\." + format + "$", "i")
-      ).test(file.name)
-    )
-      throw Error("Invalid image type.");
-    data = Buffer.from(await image.rotate().toBuffer());
+    data = await normalizeImage(file);
   }
-  if (data.length > 10485760) throw Error("File exceeds 10 MB.");
   const id = crypto.randomUUID();
   const storage = db.storage.from(bucket);
   const result = await storage.upload(id, data, {
