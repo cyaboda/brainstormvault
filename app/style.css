@@ -373,3 +373,6 @@ footer {
     touch-action: none;
   }
 }
+.home-surface {
+  cursor: pointer;
+}

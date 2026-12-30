@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 export type Interaction = {
   x: number;
@@ -12,7 +12,7 @@ export type Interaction = {
 
 export function useInteraction() {
   const guide = useRef<SVGCircleElement>(null);
-  const surface = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement | HTMLAnchorElement>(null);
   const pointer = useRef<Interaction>({
     x: 0,
     y: 0,
@@ -26,6 +26,12 @@ export function useInteraction() {
       return tap;
     },
   });
+  const surfaceRef = useCallback(
+    (element: HTMLDivElement | HTMLAnchorElement | null) => {
+      surface.current = element;
+    },
+    [],
+  );
   useEffect(() => {
     const input = pointer.current;
     if (!surface.current) return;
@@ -96,5 +102,5 @@ export function useInteraction() {
       cancelAnimationFrame(frame);
     };
   }, []);
-  return { guide, surface, input: pointer };
+  return { guide, surface: surfaceRef, input: pointer };
 }

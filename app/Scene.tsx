@@ -186,7 +186,21 @@ export default function Scene() {
             </svg>
             <img src="/brand/bolt.png" className="bolt" alt="" />
           </div>
-          <div className="surface" ref={surface} aria-hidden />
+          {open ? (
+            <Link
+              className="surface home-surface"
+              href="/"
+              scroll={false}
+              ref={surface}
+              aria-label="Return to home"
+            />
+          ) : (
+            <div
+              className="surface"
+              ref={surface}
+              aria-hidden
+            />
+          )}
         </div>
         <nav aria-label="Main" inert={open}>
           {sections.map(([name, d]) => (

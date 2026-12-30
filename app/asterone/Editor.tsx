@@ -13,6 +13,7 @@ import {
   type Data,
   type Doc,
 } from "./model";
+import { youtubeThumbnail } from "../catalog";
 const names: Record<string, string> = {
   ...addresses,
   artist: "Main artist",
@@ -27,6 +28,10 @@ const names: Record<string, string> = {
   ogDescription: "Open Graph description",
   ogTitle: "Open Graph title",
   timezone: "Time zone",
+  manager: "Manager name",
+  phone: "Phone number",
+  whatsapp: "WhatsApp number",
+  email: "Manager email",
   notes: "Internal notes",
   preferences: "Administrative preferences",
   distribution_status: "Distribution status",
@@ -118,6 +123,9 @@ export default function Editor({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   const selected = data.items.find((i) => i.id === d.related_id);
+  const youtubePreview = m === "visuals"
+    ? youtubeThumbnail(String(d.fields.url ?? ""))
+    : undefined;
   const cover =
     d.assets.find((a) => a.slot === "image") ??
     selected?.assets.find((a) => a.slot === "image");
@@ -171,8 +179,10 @@ export default function Editor({
           <input
             {...props}
             type={
-              Object.hasOwn(addresses, k)
+              Object.hasOwn(addresses, k) || k === "email"
                 ? "email"
+                : k === "phone" || k === "whatsapp"
+                  ? "tel"
                 : k === "date" && m !== "archive"
                   ? "date"
                   : k === "url"
@@ -419,6 +429,11 @@ export default function Editor({
               picker("pdf"),
             ]}
           </div>
+          {m === "visuals" && (
+            <p className="editor-hint">
+              YouTube videos use their own thumbnail. The selected library image is only used when needed as a fallback.
+            </p>
+          )}
         </>
       )}
       {release && (
@@ -556,7 +571,23 @@ export default function Editor({
       {preview && (
         <article>
           <h2>Website preview</h2>
-          {cover && <img src={"/asterone/file/" + cover.id} alt="" />}
+          {(youtubePreview || cover) && (
+            <img
+              src={youtubePreview?.src ?? (cover ? "/asterone/file/" + cover.id : "")}
+              alt={youtubePreview ? "YouTube thumbnail preview" : ""}
+              onError={(event) => {
+                const image = event.currentTarget;
+                if (youtubePreview && image.src.includes("maxresdefault")) {
+                  const id = youtubePreview.src.split("/").at(-2);
+                  if (id) image.src = `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
+                } else if (youtubePreview && cover && !image.src.includes("/asterone/file/")) {
+                  image.src = "/asterone/file/" + cover.id;
+                } else {
+                  image.hidden = true;
+                }
+              }}
+            />
+          )}
           <h1>{d.title}</h1>
           <p>
             {String(d.fields.kind || "")} {d.fields.date}

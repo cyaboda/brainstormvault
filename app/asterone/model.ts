@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { social } from "../catalog";
+import { social, youtubeVideoId } from "../catalog";
 export const modules = [
   "dashboard",
   "releases",
@@ -101,7 +101,7 @@ export const forms = {
     "influencesEs",
     "careerEs",
   ],
-  contact: Object.keys(addresses).flatMap((k) => [k + "On", k]),
+  contact: [...Object.keys(addresses).flatMap((k) => [k + "On", k]), "manager", "phone", "whatsapp", "email"],
   settings: [
     "seo",
     "keywords",
@@ -179,9 +179,9 @@ export const schema = z
     if (
       m === "visuals" &&
       d.status !== "Draft" &&
-      (!f.url || !d.assets.some((a) => a.slot === "image"))
+      (!f.url || (!youtubeVideoId(String(f.url)) && !d.assets.some((a) => a.slot === "image")))
     )
-      fail("Add a thumbnail and resource URL.");
+      fail("Add a resource URL and an image for non-YouTube videos.");
     if (
       f.date &&
       !(m === "archive" && /^\d{4}$/.test(String(f.date))) &&
@@ -216,6 +216,8 @@ export const schema = z
         fail("Use an HTTPS URL.");
       if (Object.hasOwn(addresses, k) && v && !z.email().safeParse(v).success)
         fail("Invalid email address.");
+      if (k === "email" && v && !z.email().safeParse(v).success)
+        fail("Invalid manager email address.");
     }
   });
 export type Doc = z.infer<typeof schema>;

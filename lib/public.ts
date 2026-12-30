@@ -12,6 +12,7 @@ import {
   type News,
   type Visual,
   type EventEntry,
+  youtubeThumbnail,
 } from "../app/catalog";
 type Row = {
   order: number;
@@ -116,7 +117,8 @@ export const currentCatalog = cache(async (): Promise<Catalog> => {
       title: r.title,
       kind: r.fields.kind as Visual["kind"],
       url: r.fields.url,
-      thumbnail: image(r),
+      thumbnail: youtubeThumbnail(r.fields.url) ?? image(r),
+      thumbnailFallback: youtubeThumbnail(r.fields.url) ? image(r) : undefined,
       description: r.fields.description,
       date: r.fields.date,
       related: c.releases.find((x) =>
@@ -159,5 +161,13 @@ export const currentCatalog = cache(async (): Promise<Catalog> => {
       if (!contact[k + "On"]) c.disabled.push(inquiries[i]);
       else if (contact[k]) c.emails[inquiries[i]] = contact[k];
     });
+  if (contact) {
+    c.contact = {
+      manager: contact.manager,
+      phone: contact.phone,
+      whatsapp: contact.whatsapp,
+      email: contact.email,
+    };
+  }
   return c;
 });

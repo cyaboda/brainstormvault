@@ -8,6 +8,7 @@ import {
   type ImageAsset,
   type LinkItem,
   type Release,
+  youtubeVideoId,
 } from "./catalog";
 
 function Art({ image }: { image?: ImageAsset }) {
@@ -171,20 +172,49 @@ function Latest() {
   const catalog = useCatalog();
   return catalog.news.length ? (
     catalog.news.map((n, i) => (
-      <article key={i}>
-        <small>
-          {n.kind} {n.date}
-        </small>
-        <h2>{n.title}</h2>
+      <article className={`latest-entry${n.artwork ? "" : " without-artwork"}`} key={i}>
         <Art image={n.artwork} />
-        <p>{n.description}</p>
-        {n.preSave && <External label="Pre-save" url={n.preSave} />}
-        <Platforms items={n.platforms} />
+        <div className="latest-copy">
+          <small>
+            {n.kind} {n.date}
+          </small>
+          <h2>{n.title}</h2>
+          <p>{n.description}</p>
+          {n.preSave && <External label="Pre-save" url={n.preSave} />}
+          <Platforms items={n.platforms} />
+        </div>
       </article>
     ))
   ) : (
     <Empty text="No announcements yet." links={["Instagram", "X"]} />
   );
+}
+function VisualArt({
+  image,
+  fallback,
+  url,
+}: {
+  image?: ImageAsset;
+  fallback?: ImageAsset;
+  url: string;
+}) {
+  const id = youtubeVideoId(url);
+  const [source, setSource] = useState(image?.src);
+  return source ? (
+    <img
+      src={source}
+      alt={image?.alt || "YouTube video thumbnail"}
+      onError={() =>
+        setSource((current) =>
+          id && current?.includes("maxresdefault")
+            ? `https://img.youtube.com/vi/${id}/hqdefault.jpg`
+            : current?.includes("hqdefault") && fallback?.src
+              ? fallback.src
+              : undefined,
+        )
+      }
+    />
+  ) : null;
 }
 function Visuals() {
   const catalog = useCatalog();
@@ -193,7 +223,7 @@ function Visuals() {
       {catalog.visuals.map((v) => (
         <div key={v.url}>
           <a href={v.url} target="_blank" rel="noopener noreferrer">
-            <Art image={v.thumbnail} />
+            <VisualArt key={v.url} image={v.thumbnail} fallback={v.thumbnailFallback} url={v.url} />
             <small>{v.kind}</small>
             <h2>
               {v.title} <Arrow />
@@ -272,8 +302,23 @@ function About() {
 }
 function Contact() {
   const catalog = useCatalog();
+  const contact = catalog.contact;
+  const phone = contact.phone?.replace(/[^\d+]/g, "");
+  const whatsapp = contact.whatsapp?.replace(/\D/g, "");
   return (
     <>
+      {(contact.manager || phone || whatsapp || contact.email) && (
+        <div className="manager-contact">
+          {contact.manager && <h2>{contact.manager}</h2>}
+          {phone && <a href={`tel:${phone}`}>{contact.phone}</a>}
+          {whatsapp && (
+            <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer">
+              WhatsApp
+            </a>
+          )}
+          {contact.email && <a href={`mailto:${contact.email}`}>{contact.email}</a>}
+        </div>
+      )}
       {inquiries
         .filter((name) => !catalog.disabled.includes(name))
         .map((name) => (
@@ -286,7 +331,7 @@ function Contact() {
             )}
           </div>
         ))}
-      {!Object.keys(catalog.emails).length && (
+      {!Object.keys(catalog.emails).length && !contact.manager && !phone && !whatsapp && !contact.email && (
         <p>Contact addresses are not yet available.</p>
       )}
     </>

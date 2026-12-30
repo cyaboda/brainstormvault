@@ -51,9 +51,32 @@ export type Visual = {
     | "Release animation"
     | "Digital art"
     | "Audiovisual experiment";
-  thumbnail: ImageAsset;
+  thumbnail?: ImageAsset;
+  thumbnailFallback?: ImageAsset;
   url: string;
 };
+
+export function youtubeVideoId(value: string): string | undefined {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return;
+    let id: string | undefined;
+    if (url.hostname === "youtu.be") id = url.pathname.split("/")[1];
+    else if (["youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"].includes(url.hostname)) {
+      id = url.searchParams.get("v") ?? url.pathname.match(/^\/(?:embed|shorts|live)\/([^/?]+)/)?.[1];
+    }
+    return id && /^[\w-]{11}$/.test(id) ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function youtubeThumbnail(value: string): ImageAsset | undefined {
+  const id = youtubeVideoId(value);
+  return id
+    ? { src: `https://img.youtube.com/vi/${id}/maxresdefault.jpg`, alt: "YouTube video thumbnail" }
+    : undefined;
+}
 export type EventEntry = {
   order?: number;
   links?: LinkItem[];
@@ -102,6 +125,12 @@ export type Catalog = {
   history: EventEntry[];
   profile: Profile;
   emails: Partial<Record<(typeof inquiries)[number], string>>;
+  contact: {
+    manager?: string;
+    phone?: string;
+    whatsapp?: string;
+    email?: string;
+  };
 };
 export const catalog: Catalog = {
   social,
@@ -112,6 +141,7 @@ export const catalog: Catalog = {
   history: [],
   profile: {},
   emails: {},
+  contact: {},
 };
 
 export function resolveRoute(path: string, catalogData: Catalog = catalog) {
